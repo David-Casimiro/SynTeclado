@@ -6,6 +6,10 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <meta name="theme-color" content="#020617">
+<meta name="description" content="Teclado ao vivo no celular: filtro, tremolo, phaser, delay e reverb com WebAudio.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+
 
 <script src="https://cdn.tailwindcss.com"></script>
 
@@ -27,13 +31,27 @@ label{
 }
 input[type=range]{ width:100% }
 button:active{ transform:scale(.96) }
+#meterWrap{
+ height:10px;
+ background:#0f172a;
+ border:1px solid #1e293b;
+ border-radius:9999px;
+ overflow:hidden;
+}
+#meterFill{
+ height:100%;
+ width:0%;
+ background:#22c55e;
+ border-radius:9999px;
+ transition:width .05s linear;
+}
 </style>
 </head>
 
 <body class="p-3 max-w-md mx-auto">
 
 <header class="text-center mb-3">
- <h1 class="text-xl font-bold">🎹 Stage Synth</h1>
+ <h1 class="text-xl font-bold">Stage Synth</h1>
  <p class="text-[10px] text-gray-400">Live • Mobile • Safari</p>
 </header>
 
@@ -43,9 +61,21 @@ button:active{ transform:scale(.96) }
  <button id="inputBtn" class="py-4 rounded-xl bg-yellow-500 font-bold text-black">INPUT ON</button>
 </section>
 
-<!-- MASTER -->
+<!-- STATUS + METER -->
 <section class="section mb-3">
- <label>MASTER</label>
+ <p id="statusLine" class="text-xs text-gray-400 mb-2">Desligado</p>
+ <div id="meterWrap"><div id="meterFill"></div></div>
+</section>
+
+<!-- INPUT + MASTER -->
+<section class="section mb-3">
+ <label class="flex justify-between">
+  <span>ENTRADA</span><span id="inputGainVal">100%</span>
+ </label>
+ <input id="inputGain" type="range" min="0" max="1.5" step="0.01" value="1">
+ <label class="flex justify-between mt-3">
+  <span>MASTER</span><span id="masterVal">80%</span>
+ </label>
  <input id="master" type="range" min="0" max="1.2" step="0.01" value="0.8">
 </section>
 
@@ -53,14 +83,17 @@ button:active{ transform:scale(.96) }
 <section class="section mb-3">
  <label>PRESET</label>
  <div class="flex gap-2">
-  <select id="presetList" class="flex-1 bg-black border border-slate-700 rounded p-2 text-sm"></select>
+  <select id="presetList" class="flex-1 bg-black border border-slate-700 rounded p-2 text-sm min-w-0"></select>
   <button id="savePreset" class="px-3 bg-blue-600 rounded">SALVAR</button>
+  <button id="deletePreset" class="px-3 bg-red-800 rounded">EXCLUIR</button>
  </div>
 </section>
 
 <!-- FILTER -->
 <section class="section mb-3">
- <label>FILTER CUTOFF</label>
+ <label class="flex justify-between">
+  <span>FILTER CUTOFF</span><span id="filterCutoffVal">2000 Hz</span>
+ </label>
  <input id="filterCutoff" type="range" min="100" max="8000" step="10" value="2000">
 </section>
 
@@ -70,6 +103,10 @@ button:active{ transform:scale(.96) }
   <span>TREMOLO MIX</span><span id="tremoloMixVal">20%</span>
  </label>
  <input id="tremoloMix" type="range" min="0" max="1" step="0.01" value="0.2">
+ <label class="flex justify-between mt-3">
+  <span>TREMOLO RATE</span><span id="tremoloRateVal">5.0 Hz</span>
+ </label>
+ <input id="tremoloRate" type="range" min="1" max="10" step="0.1" value="5">
 </section>
 
 <!-- PHASER -->
@@ -86,6 +123,10 @@ button:active{ transform:scale(.96) }
   <span>DELAY MIX</span><span id="delayMixVal">25%</span>
  </label>
  <input id="delayMix" type="range" min="0" max="1" step="0.01" value="0.25">
+ <label class="flex justify-between mt-3">
+  <span>DELAY TIME</span><span id="delayTimeVal">0.35 s</span>
+ </label>
+ <input id="delayTime" type="range" min="0.1" max="0.8" step="0.01" value="0.35">
 </section>
 
 <!-- REVERB -->
@@ -97,153 +138,334 @@ button:active{ transform:scale(.96) }
 </section>
 
 <footer class="text-center text-[9px] text-gray-500">
- Stage Synth • WebAudio • USB Audio • PWA Ready
+ Stage Synth • WebAudio • USB Audio • PWA
 </footer>
 
 <script>
+"use strict";
+
 /* ================= UTILS ================= */
-const el=id=>document.getElementById(id);
-const pct=v=>Math.round(v*100)+"%";
+const el = id => document.getElementById(id);
+const pct = v => Math.round(v * 100) + "%";
+const num = id => parseFloat(el(id).value);
 
-/* ================= AUDIO ================= */
-let ctx, input, running=false, inputOn=true;
-let filter, master;
-let tremoloGain, tremoloLFO;
-let phaserDelay, phaserLFO;
-let delay, delayMixGain;
-let reverb, reverbMixGain;
+/* ================= CONSTANTES ================= */
+const PHASER_BASE_DELAY = 0.0035;   // s, centro da varredura do phaser
+const PHASER_DEPTH = 0.0015;        // s, excursão do LFO no delay do phaser
+const PHASER_RATE = 0.5;            // Hz
+const DELAY_FEEDBACK = 0.35;        // repetições do delay
+const REVERB_SECONDS = 1.8;         // duração do impulso do reverb
+const PRESET_PREFIX = "preset_";
 
-/* ================= INIT ================= */
-el("powerBtn").onclick=async ()=>{
- if(!running){
-  ctx=new AudioContext({ latencyHint:"interactive" });
-  const stream=await navigator.mediaDevices.getUserMedia({
-   audio:{ channelCount:1, echoCancellation:false, noiseSuppression:false }
-  });
+/* Todos os controles que um preset salva e restaura. */
+const PRESET_CONTROLS = [
+ "inputGain", "master", "filterCutoff",
+ "tremoloMix", "tremoloRate", "phaserMix",
+ "delayMix", "delayTime", "reverbMix"
+];
 
-  input=ctx.createMediaStreamSource(stream);
+/* ================= ESTADO ================= */
+let ctx = null;
+let running = false;
+let inputOn = true;
+let meterRaf = null;
 
-  filter=ctx.createBiquadFilter();
-  filter.type="lowpass";
+/* Nós do grafo de áudio (criados em buildGraph). */
+let nodes = null;
 
-  tremoloGain=ctx.createGain();
-  tremoloLFO=ctx.createOscillator();
-  tremoloLFO.frequency.value=5;
+/* ================= GRAFO DE ÁUDIO =================
+   mic → inputGain → filter → tremolo → phaser (dry/wet) → bus
+   bus → master → analyser → limiter → saída
+   phaser ──► delay (+feedback) ──► bus
+   phaser ──► convolver (reverb) ──► bus
+   Os efeitos são paralelos (send): o som seco nunca some e
+   mix 0 em delay/reverb não silencia o instrumento. */
+function buildGraph(stream) {
+  const input = ctx.createMediaStreamSource(stream);
 
-  phaserDelay=ctx.createDelay();
-  phaserDelay.delayTime.value=0.003;
-  phaserLFO=ctx.createOscillator();
-  phaserLFO.frequency.value=0.6;
+  const inputGain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
 
-  delay=ctx.createDelay();
-  delay.delayTime.value=.35;
-  delayMixGain=ctx.createGain();
+  /* Tremolo: LFO senoidal modulando o ganho em torno de (1 - depth/2),
+     com excursão depth/2. Ganho fica sempre entre (1 - depth) e 1. */
+  const tremoloGain = ctx.createGain();
+  const tremoloLFO = ctx.createOscillator();
+  const tremoloDepth = ctx.createGain();
 
-  reverbMixGain=ctx.createGain();
-  reverb=ctx.createConvolver();
-  createReverb();
+  /* Phaser: delay curto modulado por LFO, misturado seco/molhado. */
+  const phaserDry = ctx.createGain();
+  const phaserWet = ctx.createGain();
+  const phaserDelay = ctx.createDelay(0.02);
+  const phaserLFO = ctx.createOscillator();
+  const phaserDepth = ctx.createGain();
+  const phaserSum = ctx.createGain();
 
-  master=ctx.createGain();
+  /* Delay com repetição (feedback) e mix paralelo. */
+  const delay = ctx.createDelay(1);
+  const delayFeedback = ctx.createGain();
+  const delayWet = ctx.createGain();
 
-  tremoloLFO.connect(tremoloGain.gain);
-  phaserLFO.connect(phaserDelay.delayTime);
+  /* Reverb por convolução, em paralelo, com mix próprio. */
+  const reverb = ctx.createConvolver();
+  const reverbWet = ctx.createGain();
 
-  input.connect(filter);
+  const bus = ctx.createGain();
+  const master = ctx.createGain();
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 512;
+
+  /* Limitador: protege a saída de picos quando o master passa de 1. */
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -12;
+  limiter.knee.value = 20;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.1;
+
+  /* Cadeia principal. */
+  input.connect(inputGain);
+  inputGain.connect(filter);
   filter.connect(tremoloGain);
+  tremoloGain.connect(phaserDry);
   tremoloGain.connect(phaserDelay);
-  phaserDelay.connect(delay);
-  delay.connect(delayMixGain);
-  delayMixGain.connect(reverbMixGain);
-  reverbMixGain.connect(master);
-  master.connect(ctx.destination);
+  phaserDelay.connect(phaserWet);
+  phaserDry.connect(phaserSum);
+  phaserWet.connect(phaserSum);
+  phaserSum.connect(bus);
+
+  /* Sends paralelos. */
+  phaserSum.connect(delay);
+  delay.connect(delayFeedback);
+  delayFeedback.connect(delay);
+  delay.connect(delayWet);
+  delayWet.connect(bus);
+  phaserSum.connect(reverb);
+  reverb.connect(reverbWet);
+  reverbWet.connect(bus);
+
+  /* Saída. */
+  bus.connect(master);
+  master.connect(analyser);
+  analyser.connect(limiter);
+  limiter.connect(ctx.destination);
+
+  /* LFOs com profundidade escalada (nunca jogam o parâmetro p/ negativo). */
+  tremoloLFO.connect(tremoloDepth);
+  tremoloDepth.connect(tremoloGain.gain);
+  phaserLFO.connect(phaserDepth);
+  phaserDepth.connect(phaserDelay.delayTime);
+  phaserDelay.delayTime.value = PHASER_BASE_DELAY;
+  phaserDepth.gain.value = PHASER_DEPTH;
+  phaserLFO.frequency.value = PHASER_RATE;
+
+  reverb.buffer = makeImpulse(REVERB_SECONDS);
 
   tremoloLFO.start();
   phaserLFO.start();
 
-  running=true;
-  el("powerBtn").textContent="DESLIGAR";
-  el("powerBtn").classList.replace("bg-green-700","bg-red-700");
-  update();
- } else {
-  ctx.close(); running=false;
-  el("powerBtn").textContent="LIGAR";
-  el("powerBtn").classList.replace("bg-red-700","bg-green-700");
- }
+  return {
+    inputGain, filter, tremoloGain, tremoloLFO, tremoloDepth,
+    phaserDry, phaserWet, delay, delayWet, reverbWet,
+    master, analyser
+  };
+}
+
+/* Impulso de reverb: ruído estéreo com decaimento exponencial. */
+function makeImpulse(seconds) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < len; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    }
+  }
+  return buf;
+}
+
+/* Aplica os valores dos controles aos nós de áudio. */
+function applyParams() {
+  if (!nodes) return;
+  const t = ctx.currentTime;
+  nodes.inputGain.gain.setTargetAtTime(inputOn ? num("inputGain") : 0, t, 0.02);
+  nodes.filter.frequency.setTargetAtTime(num("filterCutoff"), t, 0.02);
+
+  const tremDepth = num("tremoloMix");
+  nodes.tremoloGain.gain.setTargetAtTime(1 - tremDepth / 2, t, 0.02);
+  nodes.tremoloDepth.gain.setTargetAtTime(tremDepth / 2, t, 0.02);
+  nodes.tremoloLFO.frequency.setTargetAtTime(num("tremoloRate"), t, 0.02);
+
+  const phMix = num("phaserMix");
+  nodes.phaserDry.gain.setTargetAtTime(1 - phMix, t, 0.02);
+  nodes.phaserWet.gain.setTargetAtTime(phMix, t, 0.02);
+
+  nodes.delay.delayTime.setTargetAtTime(num("delayTime"), t, 0.02);
+  nodes.delayWet.gain.setTargetAtTime(num("delayMix"), t, 0.02);
+  nodes.reverbWet.gain.setTargetAtTime(num("reverbMix"), t, 0.02);
+  nodes.master.gain.setTargetAtTime(num("master"), t, 0.02);
+}
+
+/* ================= STATUS E MEDIDOR ================= */
+function setStatus(text) {
+  el("statusLine").textContent = text;
+}
+
+function startMeter() {
+  const data = new Uint8Array(nodes.analyser.fftSize);
+  const tick = () => {
+    if (!running) return;
+    nodes.analyser.getByteTimeDomainData(data);
+    let peak = 0;
+    for (let i = 0; i < data.length; i++) {
+      peak = Math.max(peak, Math.abs(data[i] - 128) / 128);
+    }
+    const fill = el("meterFill");
+    fill.style.width = Math.min(100, peak * 100) + "%";
+    fill.style.background = peak > 0.95 ? "#ef4444" : peak > 0.75 ? "#eab308" : "#22c55e";
+    meterRaf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+function stopMeter() {
+  if (meterRaf) cancelAnimationFrame(meterRaf);
+  meterRaf = null;
+  el("meterFill").style.width = "0%";
+}
+
+/* ================= POWER / INPUT ================= */
+el("powerBtn").onclick = async () => {
+  if (!running) {
+    setStatus("Pedindo acesso ao microfone…");
+    let stream;
+    try {
+      ctx = new AudioContext({ latencyHint: "interactive" });
+      await ctx.resume();
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      });
+    } catch (err) {
+      if (ctx) { ctx.close(); ctx = null; }
+      setStatus("Não consegui acessar o microfone. Libere a permissão e toque em LIGAR de novo.");
+      return;
+    }
+    nodes = buildGraph(stream);
+    running = true;
+    applyParams();
+    startMeter();
+    el("powerBtn").textContent = "DESLIGAR";
+    el("powerBtn").classList.replace("bg-green-700", "bg-red-700");
+    setStatus(inputOn ? "Ligado • entrada ativa" : "Ligado • entrada muda");
+  } else {
+    running = false;
+    stopMeter();
+    if (ctx) { ctx.close(); ctx = null; }
+    nodes = null;
+    el("powerBtn").textContent = "LIGAR";
+    el("powerBtn").classList.replace("bg-red-700", "bg-green-700");
+    setStatus("Desligado");
+  }
 };
 
-/* ================= CONTROLS ================= */
-function update(){
- if(!running) return;
- filter.frequency.value=el("filterCutoff").value;
- tremoloGain.gain.value=el("tremoloMix").value;
- delayMixGain.gain.value=el("delayMix").value;
- reverbMixGain.gain.value=el("reverbMix").value;
- master.gain.value=el("master").value;
+el("inputBtn").onclick = () => {
+  inputOn = !inputOn;
+  el("inputBtn").textContent = inputOn ? "INPUT ON" : "INPUT OFF";
+  el("inputBtn").classList.toggle("bg-yellow-500", inputOn);
+  el("inputBtn").classList.toggle("bg-gray-600", !inputOn);
+  applyParams();
+  if (running) setStatus(inputOn ? "Ligado • entrada ativa" : "Ligado • entrada muda");
+};
+
+/* ================= CONTROLES ================= */
+function bindSlider(id, labelId, format) {
+  el(id).addEventListener("input", () => {
+    el(labelId).textContent = format(num(id));
+    applyParams();
+  });
 }
 
-/* ================= PERCENT UI ================= */
-["tremolo","phaser","delay","reverb"].forEach(n=>{
- el(n+"Mix").oninput=e=>{
-  el(n+"MixVal").textContent=pct(e.target.value);
-  update();
- };
-});
-
-["filterCutoff","master"].forEach(id=>el(id).oninput=update);
+bindSlider("inputGain", "inputGainVal", pct);
+bindSlider("master", "masterVal", pct);
+bindSlider("filterCutoff", "filterCutoffVal", v => Math.round(v) + " Hz");
+bindSlider("tremoloMix", "tremoloMixVal", pct);
+bindSlider("tremoloRate", "tremoloRateVal", v => v.toFixed(1) + " Hz");
+bindSlider("phaserMix", "phaserMixVal", pct);
+bindSlider("delayMix", "delayMixVal", pct);
+bindSlider("delayTime", "delayTimeVal", v => v.toFixed(2) + " s");
+bindSlider("reverbMix", "reverbMixVal", pct);
 
 /* ================= PRESETS ================= */
-function savePreset(){
- const p={
-  filter:el("filterCutoff").value,
-  tremolo:el("tremoloMix").value,
-  phaser:el("phaserMix").value,
-  delay:el("delayMix").value,
-  reverb:el("reverbMix").value,
-  master:el("master").value
- };
- const name=prompt("Preset:");
- if(!name) return;
- localStorage.setItem("preset_"+name,JSON.stringify(p));
- loadPresets();
+function readPresetValues() {
+  const p = {};
+  PRESET_CONTROLS.forEach(id => { p[id] = el(id).value; });
+  return p;
 }
 
-function loadPresets(){
- const sel=el("presetList");
- sel.innerHTML="";
- Object.keys(localStorage).filter(k=>k.startsWith("preset_"))
- .forEach(k=>{
-  const o=document.createElement("option");
-  o.value=k; o.text=k.replace("preset_","");
-  sel.appendChild(o);
- });
+function applyPresetValues(p) {
+  PRESET_CONTROLS.forEach(id => {
+    if (p[id] !== undefined) el(id).value = p[id];
+  });
+  el("inputGainVal").textContent = pct(num("inputGain"));
+  el("masterVal").textContent = pct(num("master"));
+  el("filterCutoffVal").textContent = Math.round(num("filterCutoff")) + " Hz";
+  el("tremoloMixVal").textContent = pct(num("tremoloMix"));
+  el("tremoloRateVal").textContent = num("tremoloRate").toFixed(1) + " Hz";
+  el("phaserMixVal").textContent = pct(num("phaserMix"));
+  el("delayMixVal").textContent = pct(num("delayMix"));
+  el("delayTimeVal").textContent = num("delayTime").toFixed(2) + " s";
+  el("reverbMixVal").textContent = pct(num("reverbMix"));
+  applyParams();
 }
 
-el("savePreset").onclick=savePreset;
-el("presetList").onchange=e=>{
- const p=JSON.parse(localStorage.getItem(e.target.value));
- el("filterCutoff").value=p.filter;
- el("tremoloMix").value=p.tremolo;
- el("delayMix").value=p.delay;
- el("reverbMix").value=p.reverb;
- el("master").value=p.master;
- ["tremolo","delay","reverb"].forEach(n =>
-  el(n+"MixVal").textContent=pct(el(n+"Mix").value)
- );
- update();
+function savePreset() {
+  const name = prompt("Nome do preset:");
+  if (!name) return;
+  localStorage.setItem(PRESET_PREFIX + name, JSON.stringify(readPresetValues()));
+  loadPresets();
+  el("presetList").value = PRESET_PREFIX + name;
+}
+
+function deletePreset() {
+  const key = el("presetList").value;
+  if (!key) return;
+  if (!confirm("Excluir o preset \"" + key.replace(PRESET_PREFIX, "") + "\"?")) return;
+  localStorage.removeItem(key);
+  loadPresets();
+}
+
+function loadPresets() {
+  const sel = el("presetList");
+  sel.innerHTML = "";
+  Object.keys(localStorage).filter(k => k.startsWith(PRESET_PREFIX)).sort()
+    .forEach(k => {
+      const o = document.createElement("option");
+      o.value = k;
+      o.text = k.replace(PRESET_PREFIX, "");
+      sel.appendChild(o);
+    });
+}
+
+el("savePreset").onclick = savePreset;
+el("deletePreset").onclick = deletePreset;
+el("presetList").onchange = e => {
+  if (!e.target.value) return;
+  const p = JSON.parse(localStorage.getItem(e.target.value));
+  if (p) applyPresetValues(p);
 };
 
 loadPresets();
 
-/* ================= REVERB ================= */
-function createReverb(){
- const len=ctx.sampleRate*1.5;
- const buf=ctx.createBuffer(2,len,ctx.sampleRate);
- for(let c=0;c<2;c++){
-  const d=buf.getChannelData(c);
-  for(let i=0;i<len;i++)
-   d[i]=(Math.random()*2-1)*(1-i/len);
- }
- reverb.buffer=buf;
+/* ================= PWA ================= */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
 }
 </script>
 

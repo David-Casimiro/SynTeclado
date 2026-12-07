@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#020617"/>
+  <g>
+    <rect x="52" y="150" width="56" height="310" rx="6" fill="#e5e7eb"/>
+    <rect x="112" y="150" width="56" height="310" rx="6" fill="#e5e7eb"/>
+    <rect x="172" y="150" width="56" height="310" rx="6" fill="#e5e7eb"/>
+    <rect x="232" y="150" width="56" height="310" rx="6" fill="#e5e7eb"/>
+    <rect x="292" y="150" width="56" height="310" rx="6" fill="#e5e7eb"/>
+    <rect x="352" y="150" width="56" height="310" rx="6" fill="#e5e7eb"/>
+    <rect x="412" y="150" width="44" height="310" rx="6" fill="#e5e7eb"/>
+    <rect x="88" y="150" width="36" height="190" rx="4" fill="#0f172a"/>
+    <rect x="148" y="150" width="36" height="190" rx="4" fill="#0f172a"/>
+    <rect x="268" y="150" width="36" height="190" rx="4" fill="#0f172a"/>
+    <rect x="328" y="150" width="36" height="190" rx="4" fill="#0f172a"/>
+    <rect x="388" y="150" width="36" height="190" rx="4" fill="#0f172a"/>
+  </g>
+  <text x="256" y="112" font-family="system-ui, sans-serif" font-size="52" font-weight="bold" fill="#e5e7eb" text-anchor="middle">STAGE SYNTH</text>
+</svg>
