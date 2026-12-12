@@ -337,6 +337,11 @@ function stopMeter() {
 /* ================= POWER / INPUT ================= */
 el("powerBtn").onclick = async () => {
   if (!running) {
+    // Pré-checagem (padrão dos scripts): conferir o ambiente antes de tentar.
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setStatus("Microfone indisponível: abra o SynTeclado pelo endereço HTTPS (GitHub Pages) num navegador atual.");
+      return;
+    }
     setStatus("Pedindo acesso ao microfone…");
     let stream;
     try {
@@ -352,7 +357,9 @@ el("powerBtn").onclick = async () => {
       });
     } catch (err) {
       if (ctx) { ctx.close(); ctx = null; }
-      setStatus("Não consegui acessar o microfone. Libere a permissão e toque em LIGAR de novo.");
+      setStatus(err?.name === "NotFoundError"
+        ? "Nenhum microfone/entrada encontrado. Conecte o teclado ou fone e toque em LIGAR de novo."
+        : "Não consegui acessar o microfone. Libere a permissão no navegador e toque em LIGAR de novo.");
       return;
     }
     nodes = buildGraph(stream);
@@ -464,7 +471,10 @@ loadPresets();
 /* ================= PWA ================= */
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js").catch((err) => {
+      // Erro visível, nunca silencioso: o app funciona, mas sem modo offline.
+      setStatus("Service worker falhou (" + err.message + "). O app funciona, mas sem offline.");
+    });
   });
 }
 </script>

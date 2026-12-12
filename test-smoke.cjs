@@ -99,7 +99,7 @@ const sandbox = {
   confirm: () => true,
   requestAnimationFrame: cb => { rafCb = cb; return 1; },
   cancelAnimationFrame: () => { rafCb = null; },
-  window: { addEventListener: () => {} },
+  window: { addEventListener: () => {}, isSecureContext: true },
   console,
 };
 sandbox.window = sandbox.window;
