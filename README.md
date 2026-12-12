@@ -1,44 +1,47 @@
 # SynTeclado — Stage Synth Mobile
 
-Usa o celular como processador de efeitos para teclado ao vivo.
-Liga o teclado no celular (USB audio), abre o app e toca: o som passa por
-filtro, tremolo, phaser, delay e reverb em tempo real, com WebAudio.
+O celular como processador de efeitos para teclado ao vivo: ligou via USB, abriu o app, tocou — filtro, tremolo, phaser, delay e reverb em tempo real.
+
+**Site:** https://david-casimiro.github.io/SynTeclado/
+
+## O problema
+
+Ter efeitos de palco para o teclado sem carregar pedaleira nem notebook: só o celular e um cabo USB.
+
+## A solução
+
+PWA de um arquivo só (`index.html`), com o grafo de áudio montado na Web Audio API:
+
+- **Efeitos**: filtro passa-baixas (cutoff), tremolo (mix/rate), phaser (mix), delay (mix/tempo, com repetições) e reverb (mix) — delay e reverb como sends paralelos de verdade.
+- **Entrada e master** com limitador de proteção, medidor de nível (verde/amarelo/vermelho) e **INPUT ON/OFF** que silencia a entrada sem desligar o app.
+- **Presets**: salva e restaura os 9 controles, com exclusão.
+- Instalável e offline (manifest + service worker + ícone); erro de microfone negado aparece na tela.
 
 ## Como usar
 
 1. Conecte o teclado ao celular via USB (adaptador USB-C/Lightning + interface ou cabo USB do teclado).
-2. Abra o app e toque em **LIGAR**. Libere o acesso ao microfone/áudio quando o navegador pedir.
-3. Ajuste os efeitos. **INPUT ON/OFF** silencia a entrada sem desligar o app.
-4. Salve seus ajustes em **PRESET** para carregar depois.
+2. Abra o app, toque em **LIGAR** e libere o acesso ao áudio quando o navegador pedir.
+3. Ajuste os efeitos e salve em **PRESET** para carregar depois.
 
-Dica: no Android/Chrome dá para instalar como app (PWA). No iPhone, use
-"Adicionar à Tela de Início" no Safari.
+No Android/Chrome dá para instalar como app (PWA); no iPhone, use "Adicionar à Tela de Início" no Safari.
 
-## Controles
+## Stack
 
-- **Entrada** — volume do sinal que entra do teclado
-- **Master** — volume de saída (com limitador de proteção)
-- **Filter Cutoff** — filtro passa-baixas
-- **Tremolo** — mix (profundidade) e rate (velocidade)
-- **Phaser** — mix
-- **Delay** — mix e tempo (com repetições)
-- **Reverb** — mix
-- **Medidor de nível** — verde/amarelo/vermelho; vermelho = saturando
+HTML · CSS · JavaScript (arquivo único, sem framework) · Web Audio API · PWA · GitHub Pages
 
-## Arquivos
+Arquivos: `index.html` (o app inteiro), `manifest.webmanifest` + `sw.js` + `icon.svg` (PWA), `test-smoke.cjs` (teste automático do grafo de áudio: `node test-smoke.cjs`).
 
-- `index.html` — o app inteiro (um arquivo só)
-- `manifest.webmanifest` + `sw.js` + `icon.svg` — PWA (instalável e offline)
-- `test-smoke.cjs` — teste automático do grafo de áudio (`node test-smoke.cjs`)
+## O que aprendi
 
-## Revisão 2026-12-07
+A revisão de 2026-12-07 refez o grafo de áudio porque vários efeitos **pareciam** funcionar e não funcionavam:
 
-O grafo de áudio foi refeito porque vários efeitos não funcionavam:
+- Reverb criado mas nunca ligado na cadeia (o controle só abaixava o volume) → virou send paralelo.
+- Delay em série e sem repetição: tudo saía atrasado e mix 0 silenciava o instrumento → send paralelo com feedback.
+- Phaser que só mudava o texto na tela, tremolo jogando o ganho a valores negativos, botão INPUT ON/OFF sem função, preset que não restaurava o phaser.
 
-- **Reverb não soava**: o convolver era criado mas nunca ligado na cadeia; o controle só abaixava o volume. Agora o reverb é um send paralelo de verdade.
-- **Delay matava o som seco**: o delay estava em série e sem repetição — tudo saía 350 ms atrasado e mix 0 silenciava o instrumento. Agora é send paralelo com feedback.
-- **Phaser não mudava nada**: o controle só mudava o texto na tela. Agora é mix seco/molhado de verdade.
-- **Tremolo errado**: o LFO jogava o ganho até valores negativos. Agora a profundidade é escalada e o ganho fica sempre entre (1 − mix) e 1.
-- **INPUT ON/OFF não fazia nada**: o botão não tinha função. Agora silencia a entrada.
-- **Presets incompletos**: ao carregar, o phaser não era restaurado. Agora os 9 controles são salvos e restaurados, e dá para excluir preset.
-- **Novos**: ganho de entrada, limitador na saída, medidor de nível, tratamento de erro se o microfone for negado, PWA de verdade (manifest + service worker + ícone).
+Lição: efeito de áudio precisa de teste do grafo (daí o `test-smoke.cjs`), não só de ouvido e boa vontade.
+
+## Limitações honestas
+
+- Depende de entrada de áudio USB reconhecida pelo navegador do celular; latência varia por aparelho.
+- É um processador de efeitos, não um sintetizador: o som vem do teclado.
