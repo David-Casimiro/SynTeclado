@@ -23,6 +23,7 @@ PWA de um arquivo só (`index.html`, sem framework e sem CDN — offline de verd
 - **Snapshots** Limpo/Pad/Grande para mudar a intensidade sem trocar de música.
 - **Modo palco**: tela cheia, nome da música enorme, próxima visível, tela acesa (Wake Lock), só anterior/próxima/tap/input.
 - **Pedal MIDI USB** (Web MIDI): expressão (CC), próxima/anterior, tap, com aprendizado por toque; Program Change carrega pela posição na setlist.
+- **Interface em duas telas**, na linguagem visual da Casium (grafite + cobre, mesmos tokens do site da empresa) e no padrão de componentes dos espaços: no celular, **Tocar** mostra só o que se usa com a mão no teclado — música atual/próxima, anterior/próxima grandes, snapshots, master e tap tempo — e **Ajustar** guarda o ajuste fino em grupos recolhíveis por função (Entrada e EQ, Modulação, Delay, Reverb e ambiente, Músicas e setlist, Pedal/MIDI, Como usar). Status, medidor e clip ficam sempre visíveis nas duas telas; a tela escolhida é lembrada. No notebook as duas ficam lado a lado, com os grupos abertos em painéis.
 - **Notebook**: layout em grade que usa a tela larga e atalhos — `Espaço` liga/desliga, `←`/`→` preset, `T` tap, `P` palco, `I` input.
 - Erro sempre visível com próximo passo (microfone negado, shimmer/MIDI indisponíveis, service worker).
 
