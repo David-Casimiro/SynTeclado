@@ -4,113 +4,219 @@
 <meta charset="UTF-8">
 <title>Stage Synth — SynTeclado</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#020617">
+<meta name="theme-color" content="#111114">
 <meta name="description" content="Teclado ao vivo no celular ou notebook: EQ de palco, chorus, phaser, tremolo, delay com tap tempo, reverb, shimmer e setlist. WebAudio, PWA offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <style>
+/* Interface v2 (13/12/2026): grafite + cobre, duas telas no celular
+   (Tocar / Ajustar), lado a lado no notebook. Só visual e organização —
+   o motor de áudio e os presets são os mesmos. */
 :root{
-  --bg:#020617; --panel:#0b1220; --panel2:#0f172a; --line:#1e293b;
-  --text:#e5e7eb; --muted:#9ca3af; --accent:#22c55e; --accent2:#38bdf8;
-  --warn:#eab308; --danger:#ef4444; --btn:#1e293b;
+  --bg:#111114; --panel:#1a1b1f; --panel2:#23242a; --line:#2f3038;
+  --text:#f4f1ea; --muted:#b8b1a4;
+  --copper:#d99a5c; --copper-strong:#eab27e; --on-copper:#261304;
+  --ok:#4ade80; --warn:#facc15; --danger:#f87171; --danger-bg:#991b1b;
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
   --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
+  --radius:18px;
 }
 @media (prefers-color-scheme: light){
-  :root{ --bg:#eef2f7; --panel:#ffffff; --panel2:#f1f5f9; --line:#cbd5e1;
-    --text:#0f172a; --muted:#475569; --btn:#e2e8f0; }
+  :root{ --bg:#f3efe8; --panel:#fffdf9; --panel2:#efe8db; --line:#ddd2bf;
+    --text:#211a12; --muted:#66593f;
+    --copper:#9a5b21; --copper-strong:#7c4715; --on-copper:#fff7ec;
+    --danger:#b91c1c; }
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);
   font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation}
-body{padding:calc(12px + var(--safe-t)) calc(12px + var(--safe-r))
-  calc(96px + var(--safe-b)) calc(12px + var(--safe-l));max-width:1240px;margin:0 auto}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
-h1{font-size:1.35rem;margin:0}
-header p{margin:0;color:var(--muted);font-size:.75rem;text-align:right}
-main{display:grid;grid-template-columns:1fr;gap:12px}
-@media (min-width:760px){ main{grid-template-columns:1fr 1fr} .wide{grid-column:1/-1} }
-@media (min-width:1120px){ main{grid-template-columns:1fr 1fr 1fr} }
-section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
-section h2{font-size:.72rem;letter-spacing:.12em;color:var(--muted);margin:0 0 10px;font-weight:700}
-label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;
-  font-size:.78rem;color:var(--muted);margin-top:10px}
-label:first-of-type{margin-top:0}
-label output{color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
-input[type=range]{width:100%;height:36px;accent-color:var(--accent);margin:0;cursor:pointer}
-select,input[type=number]{background:var(--panel2);color:var(--text);border:1px solid var(--line);
-  border-radius:10px;padding:10px;font-size:16px;min-height:48px}
-button{background:var(--btn);color:var(--text);border:1px solid var(--line);border-radius:12px;
-  min-height:48px;padding:10px 14px;font-size:.95rem;font-weight:700;cursor:pointer}
-button:active{transform:scale(.97)}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
-.row{display:flex;gap:10px;flex-wrap:wrap}
-.row>*{flex:1}
-.power{background:#15803d;color:#fff;border-color:#166534}
-.power.on{background:#b91c1c;border-color:#991b1b}
-.inputbtn{background:#eab308;color:#111;border-color:#a16207}
-.inputbtn.off{background:var(--btn);color:var(--muted)}
-.primary{background:#0369a1;color:#fff;border-color:#075985}
-.danger{background:#7f1d1d;color:#fff;border-color:#991b1b}
-.toggle[aria-pressed="true"]{background:#0369a1;color:#fff;border-color:#38bdf8}
-#statusLine{font-size:.85rem;margin:0 0 6px;min-height:1.2em}
-#latencyLine,#midiStatus,#midiMapLine{font-size:.78rem;color:var(--muted);margin:4px 0 0}
-#meterWrap{position:relative;height:18px;background:var(--panel2);border:1px solid var(--line);
-  border-radius:999px;overflow:visible;margin-top:8px}
-#meterFill{height:100%;width:0%;background:var(--accent);border-radius:999px}
-.meterMark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--warn)}
-.meterMark span{position:absolute;top:-16px;left:-14px;font-size:.62rem;color:var(--muted);white-space:nowrap}
-#clipBtn{min-height:40px;padding:6px 12px;font-size:.78rem}
-#clipBtn.clipped{background:var(--danger);color:#fff;border-color:#fca5a5}
-.meterRow{display:flex;gap:10px;align-items:center;margin-top:22px}
-.meterRow #meterWrap{flex:1;margin-top:0}
-#presetNameDisplay{font-size:1.6rem;font-weight:800;line-height:1.15;margin:2px 0;overflow-wrap:anywhere}
-#nextPresetName{color:var(--muted);font-size:.85rem;margin:0 0 10px}
-.navBtn{font-size:1.05rem;min-height:64px}
-#setlist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;max-height:300px;overflow:auto}
-#setlist li{display:flex;gap:6px;align-items:stretch}
-#setlist .song{flex:1;text-align:left;font-weight:600;min-height:48px}
-#setlist li.current .song{background:#14532d;color:#fff;border-color:var(--accent)}
-#setlist .mini{flex:0 0 48px;padding:6px}
-.snapshotRow button{min-height:56px}
-.tapBtn{min-height:72px;font-size:1.2rem;background:#7c2d12;color:#fff;border-color:#ea580c}
-.hint{font-size:.75rem;color:var(--muted);margin:8px 0 0;line-height:1.45}
+body{padding:calc(14px + var(--safe-t)) calc(14px + var(--safe-r))
+  calc(104px + var(--safe-b)) calc(14px + var(--safe-l));
+  max-width:1440px;margin:0 auto}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
+h1{font-size:1.4rem;margin:0;letter-spacing:-.01em}
+h1 .dot{color:var(--copper)}
+header p{margin:0;color:var(--muted);font-size:.75rem;text-align:right;line-height:1.4}
+
+/* Alternância Tocar / Ajustar (celular) */
+#viewSwitch{position:sticky;top:calc(8px + var(--safe-t));z-index:15;
+  display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);
+  border-radius:16px;padding:4px;margin-bottom:12px}
+#viewSwitch button{flex:1;min-height:52px;border:0;border-radius:12px;
+  background:transparent;color:var(--muted);font-size:1rem;font-weight:700;cursor:pointer}
+#viewSwitch button[aria-pressed="true"]{background:var(--copper);color:var(--on-copper)}
+
+main{display:grid;gap:12px;align-items:start}
+#playView,#adjustView{display:grid;gap:12px;align-content:start}
+@media (max-width:1023px){
+  body.view-adjust #playView{display:none}
+  body:not(.view-adjust) #adjustView{display:none}
+}
+@media (min-width:1024px){
+  #viewSwitch{display:none}
+  main{grid-template-columns:380px 1fr;
+    grid-template-areas:"status adjust" "play adjust"}
+  #statusCard{grid-area:status}
+  #playView{grid-area:play}
+  #adjustView{grid-area:adjust}
+}
+@media (min-width:1120px){
+  #adjustView{grid-template-columns:1fr 1fr}
+  #adjustView .group-wide{grid-column:1/-1}
+}
+
+.card{background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--radius);padding:16px}
+.eyebrow{font-size:.7rem;font-weight:700;letter-spacing:.14em;
+  color:var(--copper-strong);margin:0 0 8px;text-transform:uppercase}
+.hint{font-size:.8rem;color:var(--muted);margin:10px 0 0;line-height:1.55}
 kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;
-  border-radius:6px;padding:1px 6px;font-size:.72rem}
-/* Barra inferior: ações principais na zona do polegar (celular). */
+  border-radius:6px;padding:1px 6px;font-size:.72rem;color:var(--text)}
+
+/* Status / medidor — sempre visível */
+#statusLine{font-size:.95rem;margin:0;min-height:1.25em;line-height:1.4}
+.meterRow{display:flex;gap:10px;align-items:center;margin-top:26px}
+#meterWrap{position:relative;flex:1;height:14px;background:var(--panel2);
+  border:1px solid var(--line);border-radius:999px}
+#meterFill{height:100%;width:0%;background:var(--ok);border-radius:999px}
+.meterMark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--warn)}
+.meterMark span{position:absolute;top:-18px;left:-16px;font-size:.62rem;
+  color:var(--muted);white-space:nowrap}
+#clipBtn{min-height:48px;padding:6px 14px;font-size:.8rem;font-weight:800;
+  letter-spacing:.06em}
+#clipBtn.clipped{background:var(--danger-bg);color:#fff;border-color:var(--danger)}
+#latencyLine{font-size:.78rem;color:var(--muted);margin:10px 0 0;line-height:1.5}
+
+/* Música atual (primeiro plano) */
+#presetNameDisplay{font-size:clamp(1.9rem,8vw,2.6rem);font-weight:800;
+  line-height:1.1;margin:0;overflow-wrap:anywhere}
+#nextPresetName{color:var(--muted);font-size:.95rem;margin:6px 0 14px}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.navBtn{min-height:68px;font-size:1.1rem}
+.snapshotRow button{min-height:56px;font-size:1rem}
+
+/* Botões */
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+  border-radius:14px;min-height:52px;padding:10px 14px;
+  font-size:.98rem;font-weight:700;cursor:pointer;
+  transition:background .15s ease,transform .05s ease}
+button:active{transform:scale(.98)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{
+  outline:3px solid var(--copper);outline-offset:2px}
+.primary{background:var(--copper);color:var(--on-copper);border-color:var(--copper)}
+.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
+.toggle[aria-pressed="true"]{background:var(--copper);color:var(--on-copper);
+  border-color:var(--copper)}
+.tapBtn{min-height:72px;font-size:1.25rem;font-weight:800;letter-spacing:.08em;
+  background:transparent;color:var(--copper-strong);
+  border:2px solid var(--copper)}
+.tapBtn:active{background:var(--copper);color:var(--on-copper)}
+
+/* Controles */
+label{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  font-size:.92rem;margin-top:16px}
+label:first-of-type{margin-top:0}
+label output{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+  padding:3px 8px;min-width:68px;text-align:center;font-size:.85rem;font-weight:700;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:48px;
+  background:transparent;margin:0;cursor:pointer;accent-color:var(--copper)}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;
+  background:var(--panel2);border:1px solid var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;
+  border-radius:50%;background:var(--copper);border:3px solid var(--panel);
+  margin-top:-13px;box-shadow:0 1px 4px rgb(0 0 0/.4)}
+input[type=range]::-moz-range-track{height:6px;border-radius:999px;
+  background:var(--panel2);border:1px solid var(--line)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;
+  background:var(--copper);border:3px solid var(--panel)}
+select,input[type=number]{background:var(--panel2);color:var(--text);
+  border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+  font-size:16px;min-height:52px;width:100%}
+.fieldLabel{display:block;font-size:.92rem;margin:0 0 6px}
+
+/* Grupos recolhíveis (segundo plano) */
+details.group{background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--radius);overflow:hidden}
+details.group[open]{border-color:color-mix(in srgb,var(--copper) 55%,var(--line))}
+details.group summary{list-style:none;cursor:pointer;min-height:60px;
+  display:flex;align-items:center;gap:10px;padding:12px 16px}
+details.group summary::-webkit-details-marker{display:none}
+details.group summary .gTitle{font-size:1.02rem;font-weight:700}
+details.group summary .gSub{display:block;font-size:.78rem;color:var(--muted);
+  font-weight:400;margin-top:2px}
+details.group summary .chev{margin-left:auto;color:var(--copper-strong);
+  font-size:1.1rem;transition:transform .15s ease}
+details.group[open] summary .chev{transform:rotate(180deg)}
+.groupBody{padding:2px 16px 16px;border-top:1px solid var(--line)}
+
+/* Setlist */
+#setlist{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px;
+  max-height:320px;overflow:auto}
+#setlist li{display:flex;gap:6px;align-items:stretch}
+#setlist .song{flex:1;text-align:left;font-weight:600;min-height:52px}
+#setlist li.current .song{background:var(--copper);color:var(--on-copper);
+  border-color:var(--copper)}
+#setlist .mini{flex:0 0 52px;padding:6px}
+#midiStatus,#midiMapLine{font-size:.85rem;color:var(--muted);margin:10px 0 0;line-height:1.5}
+
+/* Barra inferior: ações principais na zona do polegar */
 #thumbBar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:8px;
   padding:8px calc(10px + var(--safe-r)) calc(8px + var(--safe-b)) calc(10px + var(--safe-l));
-  background:color-mix(in srgb,var(--panel) 92%,transparent);border-top:1px solid var(--line);
-  backdrop-filter:blur(8px)}
-#thumbBar button{flex:1;min-height:60px}
-@media (min-width:760px){ #thumbBar{left:auto;right:16px;bottom:16px;border:1px solid var(--line);
-  border-radius:16px;width:420px} body{padding-bottom:110px} }
-/* Modo palco: tela cheia, nome enorme, só o essencial. */
-#stageOverlay{position:fixed;inset:0;z-index:50;background:#000;color:#fff;display:none;
-  flex-direction:column;gap:14px;padding:calc(18px + var(--safe-t)) calc(18px + var(--safe-r))
+  background:color-mix(in srgb,var(--panel) 94%,transparent);
+  border-top:1px solid var(--line);backdrop-filter:blur(8px)}
+#thumbBar button{flex:1;min-height:60px;font-size:1rem}
+.power{background:var(--copper);color:var(--on-copper);border-color:var(--copper);
+  font-weight:800;letter-spacing:.04em}
+.power.on{background:var(--danger-bg);color:#fff;border-color:var(--danger)}
+.inputbtn.off{color:var(--muted)}
+@media (min-width:1024px){
+  #thumbBar{left:auto;right:16px;bottom:16px;border:1px solid var(--line);
+    border-radius:16px;width:440px}
+}
+
+/* Modo palco: tela cheia, nome enorme, só o essencial */
+#stageOverlay{position:fixed;inset:0;z-index:50;background:#000;color:#fff;
+  display:none;flex-direction:column;gap:14px;
+  padding:calc(18px + var(--safe-t)) calc(18px + var(--safe-r))
   calc(18px + var(--safe-b)) calc(18px + var(--safe-l))}
 body.stage #stageOverlay{display:flex}
 #stagePreset{font-size:clamp(2.4rem,11vw,5.5rem);font-weight:900;line-height:1.05;
   text-align:center;margin:auto 0 0;overflow-wrap:anywhere}
-#stageNext{text-align:center;color:#9ca3af;font-size:clamp(1rem,4vw,1.5rem);margin:0}
-#stageBpm{text-align:center;color:#38bdf8;font-size:clamp(1.1rem,5vw,1.8rem);font-weight:700;margin:0}
+#stageBpm{text-align:center;color:var(--copper-strong);
+  font-size:clamp(1.1rem,5vw,1.8rem);font-weight:700;margin:0}
+#stageNext{text-align:center;color:#b8b1a4;font-size:clamp(1rem,4vw,1.5rem);margin:0}
 .stageNav{display:flex;gap:12px;margin-top:auto}
-.stageNav button{flex:1;min-height:110px;font-size:1.6rem;background:#14532d;color:#fff;border-color:#22c55e}
+.stageNav button{flex:1;min-height:110px;font-size:1.6rem;
+  background:#23242a;color:#fff;border-color:#3a3b44}
+.stageNav #stageNextBtn{background:var(--copper);color:var(--on-copper);
+  border-color:var(--copper)}
 .stageTools{display:flex;gap:12px}
-.stageTools button{flex:1;min-height:72px;font-size:1.1rem;background:#1e293b;color:#fff}
-footer{text-align:center;color:var(--muted);font-size:.72rem;margin-top:14px}
+.stageTools button{flex:1;min-height:72px;font-size:1.1rem;
+  background:#23242a;color:#fff;border-color:#3a3b44}
+footer{text-align:center;color:var(--muted);font-size:.72rem;margin-top:16px}
+@media (prefers-reduced-motion: reduce){
+  *{transition:none !important}
+  button:active{transform:none}
+}
 </style>
 </head>
 <body>
 <header>
-  <h1>Stage Synth</h1>
+  <h1>Stage Synth<span class="dot">.</span></h1>
   <p>SynTeclado • teclado ao vivo<br>celular e notebook • PWA offline</p>
 </header>
 
+<nav id="viewSwitch" aria-label="Tela: tocar ou ajustar">
+  <button id="viewPlayBtn" type="button" aria-pressed="true">Tocar</button>
+  <button id="viewAdjustBtn" type="button" aria-pressed="false">Ajustar</button>
+</nav>
+
 <main>
-  <!-- STATUS / MEDIDOR -->
-  <section class="wide" aria-label="Status e medidor de entrada">
-    <h2>STATUS</h2>
+  <!-- STATUS / MEDIDOR: sempre visível, nas duas telas -->
+  <section class="card" id="statusCard" aria-label="Status e medidor de entrada">
+    <p class="eyebrow">Status</p>
     <p id="statusLine" role="status">Desligado. Conecte o teclado (USB) e toque em LIGAR.</p>
     <div class="meterRow">
       <div id="meterWrap" aria-label="Medidor de nível de entrada">
@@ -123,157 +229,187 @@ footer{text-align:center;color:var(--muted);font-size:.72rem;margin-top:14px}
     <p id="latencyLine">Latência estimada: — (ligue para medir a saída; a entrada USB o navegador não informa). Saída com fio; Bluetooth adiciona 120–240&nbsp;ms.</p>
   </section>
 
-  <!-- PRESET / SETLIST -->
-  <section class="wide" aria-label="Preset atual e setlist">
-    <h2>MÚSICA / PRESET</h2>
-    <p id="presetNameDisplay">—</p>
-    <p id="nextPresetName">Próxima: —</p>
-    <div class="row">
-      <button id="prevPreset" class="navBtn" type="button">◀ Anterior</button>
-      <button id="nextPreset" class="navBtn" type="button">Próxima ▶</button>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <select id="presetList" aria-label="Lista de presets" style="flex:2"></select>
-      <button id="savePreset" class="primary" type="button">Salvar</button>
-      <button id="deletePreset" class="danger" type="button">Excluir</button>
-    </div>
-    <ol id="setlist" aria-label="Setlist na ordem do culto/show"></ol>
-    <p class="hint">Setlist: toque numa música para carregar; ↑ ↓ muda a ordem. Cada preset guarda BPM, volume e todos os efeitos. A cauda de delay/reverb continua ao trocar (spillover).</p>
-  </section>
-
-  <!-- SNAPSHOTS -->
-  <section aria-label="Snapshots rápidos">
-    <h2>SNAPSHOTS</h2>
-    <div class="row snapshotRow">
-      <button id="snapshotLimpo" type="button">Limpo</button>
-      <button id="snapshotPad" type="button">Pad</button>
-      <button id="snapshotGrande" type="button">Grande</button>
-    </div>
-    <p class="hint">Intensidade sem trocar de música: Limpo (piano presente), Pad (wash + swell), Grande (tudo aberto).</p>
-    <label><span>ENTRADA</span><output id="inputGainVal">100%</output></label>
-    <input id="inputGain" type="range" min="0" max="1.5" step="0.01" value="1">
-    <label><span>MASTER (volume do preset)</span><output id="masterVal">80%</output></label>
-    <input id="master" type="range" min="0" max="1.2" step="0.01" value="0.8">
-  </section>
-
-  <!-- EQ DE PALCO -->
-  <section aria-label="Equalizador de palco">
-    <h2>EQ DE PALCO</h2>
-    <label><span>HIGH-PASS (tira lama/rumble)</span><output id="highpassVal">80 Hz</output></label>
-    <input id="highpass" type="range" min="20" max="300" step="5" value="80">
-    <label><span>GRAVES</span><output id="lowGainVal">0 dB</output></label>
-    <input id="lowGain" type="range" min="-12" max="12" step="0.5" value="0">
-    <label><span>LAMA ~250 Hz</span><output id="midGainVal">0 dB</output></label>
-    <input id="midGain" type="range" min="-12" max="12" step="0.5" value="0">
-    <label><span>PRESENÇA ~3,5 kHz</span><output id="presenceGainVal">0 dB</output></label>
-    <input id="presenceGain" type="range" min="-12" max="12" step="0.5" value="0">
-    <label><span>TONE (passa-baixas, no máximo = aberto)</span><output id="toneVal">16.0 kHz</output></label>
-    <input id="tone" type="range" min="400" max="16000" step="100" value="16000">
-    <label><span>COMPRESSOR LEVE (segura o nível)</span><output id="compAmountVal">30%</output></label>
-    <input id="compAmount" type="range" min="0" max="1" step="0.01" value="0.3">
-    <p class="hint">Pad embolando com o baixo? Suba o high-pass para 150–250 Hz e corte a lama. Ajuste com a banda tocando, não solo.</p>
-  </section>
-
-  <!-- MODULAÇÃO -->
-  <section aria-label="Chorus, phaser e tremolo">
-    <h2>MODULAÇÃO</h2>
-    <label><span>CHORUS ESTÉREO MIX</span><output id="chorusMixVal">15%</output></label>
-    <input id="chorusMix" type="range" min="0" max="1" step="0.01" value="0.15">
-    <label><span>CHORUS RATE</span><output id="chorusRateVal">0.8 Hz</output></label>
-    <input id="chorusRate" type="range" min="0.1" max="3" step="0.1" value="0.8">
-    <label><span>CHORUS PROFUNDIDADE</span><output id="chorusDepthVal">50%</output></label>
-    <input id="chorusDepth" type="range" min="0" max="1" step="0.01" value="0.5">
-    <label><span>PHASER MIX</span><output id="phaserMixVal">10%</output></label>
-    <input id="phaserMix" type="range" min="0" max="1" step="0.01" value="0.1">
-    <label><span>TREMOLO MIX</span><output id="tremoloMixVal">10%</output></label>
-    <input id="tremoloMix" type="range" min="0" max="1" step="0.01" value="0.1">
-    <label><span>TREMOLO RATE</span><output id="tremoloRateVal">5.0 Hz</output></label>
-    <input id="tremoloRate" type="range" min="1" max="10" step="0.1" value="5">
-  </section>
-
-  <!-- DELAY -->
-  <section aria-label="Delay com tap tempo">
-    <h2>DELAY</h2>
-    <div class="row">
-      <button id="tapBtn" class="tapBtn" type="button">TAP</button>
-      <div>
-        <label for="bpmInput"><span>BPM</span></label>
-        <input id="bpmInput" type="number" min="30" max="240" step="1" value="72" style="width:100%">
+  <!-- TOCAR: o que se usa com a mão no teclado -->
+  <div id="playView">
+    <section class="card" aria-label="Música atual">
+      <p class="eyebrow">Música atual</p>
+      <p id="presetNameDisplay">—</p>
+      <p id="nextPresetName">Próxima: —</p>
+      <div class="row">
+        <button id="prevPreset" class="navBtn" type="button">◀ Anterior</button>
+        <button id="nextPreset" class="navBtn primary" type="button">Próxima ▶</button>
       </div>
-      <div>
-        <label for="subdivision"><span>SUBDIVISÃO</span></label>
-        <select id="subdivision" style="width:100%">
+    </section>
+
+    <section class="card" aria-label="Intensidade, volume e tempo">
+      <p class="eyebrow">Intensidade</p>
+      <div class="row snapshotRow">
+        <button id="snapshotLimpo" type="button">Limpo</button>
+        <button id="snapshotPad" type="button">Pad</button>
+        <button id="snapshotGrande" type="button">Grande</button>
+      </div>
+      <label><span>Master — volume do preset</span><output id="masterVal">80%</output></label>
+      <input id="master" type="range" min="0" max="1.2" step="0.01" value="0.8">
+      <div class="row" style="align-items:end">
+        <div style="flex:2">
+          <span class="fieldLabel">Tempo do delay</span>
+          <button id="tapBtn" class="tapBtn" type="button" style="width:100%">TAP</button>
+        </div>
+        <div style="flex:1">
+          <label class="fieldLabel" for="bpmInput" style="margin:0 0 6px">BPM</label>
+          <input id="bpmInput" type="number" min="30" max="240" step="1" value="72">
+        </div>
+      </div>
+      <p class="hint" id="delayTimeVal">Tempo do delay: 0.63 s</p>
+    </section>
+  </div>
+
+  <!-- AJUSTAR: ajuste fino por função, recolhível -->
+  <div id="adjustView">
+    <details class="group" open>
+      <summary><span><span class="gTitle">Entrada e EQ</span>
+        <span class="gSub">ganho, high-pass, lama, presença, compressor</span></span>
+        <span class="chev" aria-hidden="true">▾</span></summary>
+      <div class="groupBody">
+        <label><span>Entrada</span><output id="inputGainVal">100%</output></label>
+        <input id="inputGain" type="range" min="0" max="1.5" step="0.01" value="1">
+        <label><span>High-pass — tira lama e rumble</span><output id="highpassVal">80 Hz</output></label>
+        <input id="highpass" type="range" min="20" max="300" step="5" value="80">
+        <label><span>Graves</span><output id="lowGainVal">0 dB</output></label>
+        <input id="lowGain" type="range" min="-12" max="12" step="0.5" value="0">
+        <label><span>Lama ~250 Hz</span><output id="midGainVal">0 dB</output></label>
+        <input id="midGain" type="range" min="-12" max="12" step="0.5" value="0">
+        <label><span>Presença ~3,5 kHz</span><output id="presenceGainVal">0 dB</output></label>
+        <input id="presenceGain" type="range" min="-12" max="12" step="0.5" value="0">
+        <label><span>Tone — no máximo, aberto</span><output id="toneVal">16.0 kHz</output></label>
+        <input id="tone" type="range" min="400" max="16000" step="100" value="16000">
+        <label><span>Compressor leve — segura o nível</span><output id="compAmountVal">30%</output></label>
+        <input id="compAmount" type="range" min="0" max="1" step="0.01" value="0.3">
+        <p class="hint">Pad embolando com o baixo? Suba o high-pass para 150–250 Hz e corte a lama. Ajuste com a banda tocando, não solo. Mire a entrada na marca −18 dB do medidor.</p>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary><span><span class="gTitle">Modulação</span>
+        <span class="gSub">chorus estéreo, phaser, tremolo</span></span>
+        <span class="chev" aria-hidden="true">▾</span></summary>
+      <div class="groupBody">
+        <label><span>Chorus estéreo — mix</span><output id="chorusMixVal">15%</output></label>
+        <input id="chorusMix" type="range" min="0" max="1" step="0.01" value="0.15">
+        <label><span>Chorus — velocidade</span><output id="chorusRateVal">0.8 Hz</output></label>
+        <input id="chorusRate" type="range" min="0.1" max="3" step="0.1" value="0.8">
+        <label><span>Chorus — profundidade</span><output id="chorusDepthVal">50%</output></label>
+        <input id="chorusDepth" type="range" min="0" max="1" step="0.01" value="0.5">
+        <label><span>Phaser — mix</span><output id="phaserMixVal">10%</output></label>
+        <input id="phaserMix" type="range" min="0" max="1" step="0.01" value="0.1">
+        <label><span>Tremolo — mix</span><output id="tremoloMixVal">10%</output></label>
+        <input id="tremoloMix" type="range" min="0" max="1" step="0.01" value="0.1">
+        <label><span>Tremolo — velocidade</span><output id="tremoloRateVal">5.0 Hz</output></label>
+        <input id="tremoloRate" type="range" min="1" max="10" step="0.1" value="5">
+      </div>
+    </details>
+
+    <details class="group">
+      <summary><span><span class="gTitle">Delay</span>
+        <span class="gSub">subdivisão, repetições, tone — tap fica na tela Tocar</span></span>
+        <span class="chev" aria-hidden="true">▾</span></summary>
+      <div class="groupBody">
+        <label class="fieldLabel" for="subdivision" style="margin-top:0">Subdivisão do tempo</label>
+        <select id="subdivision">
           <option value="half">Mínima (2×)</option>
           <option value="quarter">Semínima (1×)</option>
           <option value="dotted" selected>Colcheia pontuada (¾)</option>
           <option value="eighth">Colcheia (½)</option>
         </select>
+        <label><span>Delay — mix</span><output id="delayMixVal">22%</output></label>
+        <input id="delayMix" type="range" min="0" max="1" step="0.01" value="0.22">
+        <label><span>Repetições (feedback)</span><output id="delayFeedbackVal">35%</output></label>
+        <input id="delayFeedback" type="range" min="0" max="0.85" step="0.01" value="0.35">
+        <label><span>Tone das repetições</span><output id="delayToneVal">3.5 kHz</output></label>
+        <input id="delayTone" type="range" min="600" max="8000" step="100" value="3500">
       </div>
-    </div>
-    <p class="hint" id="delayTimeVal">Tempo do delay: 0.63 s</p>
-    <label><span>DELAY MIX</span><output id="delayMixVal">22%</output></label>
-    <input id="delayMix" type="range" min="0" max="1" step="0.01" value="0.22">
-    <label><span>REPETIÇÕES (feedback)</span><output id="delayFeedbackVal">35%</output></label>
-    <input id="delayFeedback" type="range" min="0" max="0.85" step="0.01" value="0.35">
-    <label><span>TONE DAS REPETIÇÕES</span><output id="delayToneVal">3.5 kHz</output></label>
-    <input id="delayTone" type="range" min="600" max="8000" step="100" value="3500">
-  </section>
+    </details>
 
-  <!-- REVERB -->
-  <section aria-label="Reverb, shimmer, freeze e swell">
-    <h2>REVERB</h2>
-    <label for="reverbType"><span>TIPO</span></label>
-    <select id="reverbType" style="width:100%">
-      <option value="sala">Sala (curto, presença)</option>
-      <option value="hall" selected>Hall (culto/concerto)</option>
-      <option value="plate">Plate (denso, anos 80)</option>
-    </select>
-    <label><span>REVERB MIX</span><output id="reverbMixVal">28%</output></label>
-    <input id="reverbMix" type="range" min="0" max="1" step="0.01" value="0.28">
-    <label><span>DECAY</span><output id="reverbDecayVal">2.4 s</output></label>
-    <input id="reverbDecay" type="range" min="0.5" max="4" step="0.1" value="2.4">
-    <label><span>PREDELAY</span><output id="reverbPredelayVal">40 ms</output></label>
-    <input id="reverbPredelay" type="range" min="0" max="200" step="5" value="40">
-    <label><span>DAMPING (escurece a cauda)</span><output id="reverbDampingVal">4.5 kHz</output></label>
-    <input id="reverbDamping" type="range" min="800" max="12000" step="100" value="4500">
-    <label><span>SHIMMER (oitava na cauda)</span><output id="shimmerMixVal">0%</output></label>
-    <input id="shimmerMix" type="range" min="0" max="1" step="0.01" value="0">
-    <div class="row" style="margin-top:10px">
-      <button id="freezeBtn" class="toggle" type="button" aria-pressed="false">Freeze</button>
-      <button id="swellBtn" class="toggle" type="button" aria-pressed="false">Swell auto</button>
-    </div>
-    <label><span>SWELL — TEMPO DE ATAQUE</span><output id="swellTimeVal">1.2 s</output></label>
-    <input id="swellTime" type="range" min="0.3" max="3" step="0.1" value="1.2">
-    <p class="hint">Freeze segura a cauda como pad. Swell auto sobe o volume devagar a cada ataque (experimental: pedal de expressão faz melhor).</p>
-  </section>
+    <details class="group">
+      <summary><span><span class="gTitle">Reverb e ambiente</span>
+        <span class="gSub">sala/hall/plate, shimmer, freeze, swell</span></span>
+        <span class="chev" aria-hidden="true">▾</span></summary>
+      <div class="groupBody">
+        <label class="fieldLabel" for="reverbType" style="margin-top:0">Tipo</label>
+        <select id="reverbType">
+          <option value="sala">Sala (curto, presença)</option>
+          <option value="hall" selected>Hall (culto/concerto)</option>
+          <option value="plate">Plate (denso, anos 80)</option>
+        </select>
+        <label><span>Reverb — mix</span><output id="reverbMixVal">28%</output></label>
+        <input id="reverbMix" type="range" min="0" max="1" step="0.01" value="0.28">
+        <label><span>Decay — tamanho da cauda</span><output id="reverbDecayVal">2.4 s</output></label>
+        <input id="reverbDecay" type="range" min="0.5" max="4" step="0.1" value="2.4">
+        <label><span>Predelay</span><output id="reverbPredelayVal">40 ms</output></label>
+        <input id="reverbPredelay" type="range" min="0" max="200" step="5" value="40">
+        <label><span>Damping — escurece a cauda</span><output id="reverbDampingVal">4.5 kHz</output></label>
+        <input id="reverbDamping" type="range" min="800" max="12000" step="100" value="4500">
+        <label><span>Shimmer — oitava na cauda</span><output id="shimmerMixVal">0%</output></label>
+        <input id="shimmerMix" type="range" min="0" max="1" step="0.01" value="0">
+        <div class="row" style="margin-top:14px">
+          <button id="freezeBtn" class="toggle" type="button" aria-pressed="false">Freeze</button>
+          <button id="swellBtn" class="toggle" type="button" aria-pressed="false">Swell auto</button>
+        </div>
+        <label><span>Swell — tempo de ataque</span><output id="swellTimeVal">1.2 s</output></label>
+        <input id="swellTime" type="range" min="0.3" max="3" step="0.1" value="1.2">
+        <p class="hint">Freeze segura a cauda como pad. Swell auto sobe o volume devagar a cada ataque (experimental: pedal de expressão faz melhor).</p>
+      </div>
+    </details>
 
-  <!-- MIDI -->
-  <section aria-label="Pedal MIDI">
-    <h2>PEDAL / MIDI USB</h2>
-    <button id="midiBtn" type="button" style="width:100%">Conectar MIDI</button>
-    <p id="midiStatus">MIDI desligado. Pedal de expressão/footswitch via USB; Bluetooth só para controle, nunca para o áudio.</p>
-    <div class="row" style="margin-top:10px">
-      <button id="learnExpr" type="button">Aprender: expressão</button>
-      <button id="learnNext" type="button">Aprender: próxima</button>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <button id="learnPrev" type="button">Aprender: anterior</button>
-      <button id="learnTap" type="button">Aprender: tap</button>
-    </div>
-    <p id="midiMapLine">Sem mapeamento. Program Change troca de preset pela posição na setlist.</p>
-  </section>
+    <details class="group group-wide">
+      <summary><span><span class="gTitle">Músicas e setlist</span>
+        <span class="gSub">salvar, excluir e ordenar os presets</span></span>
+        <span class="chev" aria-hidden="true">▾</span></summary>
+      <div class="groupBody">
+        <div class="row">
+          <select id="presetList" aria-label="Lista de presets" style="flex:2"></select>
+          <button id="savePreset" class="primary" type="button">Salvar</button>
+          <button id="deletePreset" class="danger" type="button">Excluir</button>
+        </div>
+        <ol id="setlist" aria-label="Setlist na ordem do culto/show"></ol>
+        <p class="hint">Toque numa música para carregar; ↑ ↓ muda a ordem. Cada preset guarda BPM, volume e todos os efeitos. A cauda de delay/reverb continua ao trocar (spillover). Snapshots Limpo/Pad/Grande mudam a intensidade sem trocar de música e não salvam sozinhos.</p>
+      </div>
+    </details>
 
-  <!-- AJUDA -->
-  <section aria-label="Ajuda e atalhos">
-    <h2>COMO USAR</h2>
-    <p class="hint">
-      1. Teclado → celular/notebook por USB. 2. LIGAR e liberar o áudio.
-      3. Ajuste a entrada mirando a marca −18 dB (picos até −6).
-      4. Monte a setlist, salve cada música e toque em <strong>Palco</strong>: tela acesa, nome enorme, só anterior/próxima/tap.
-    </p>
-    <p class="hint">Notebook: <kbd>Espaço</kbd> liga/desliga · <kbd>←</kbd><kbd>→</kbd> preset · <kbd>T</kbd> tap · <kbd>P</kbd> palco · <kbd>I</kbd> input on/off.</p>
-    <p class="hint">Latência real só se prova tocando no seu aparelho com o seu cabo/interface. Se piano rítmico atrasar, use saída com fio e feche outros apps.</p>
-  </section>
+    <details class="group">
+      <summary><span><span class="gTitle">Pedal / MIDI USB</span>
+        <span class="gSub">expressão, próxima/anterior, tap</span></span>
+        <span class="chev" aria-hidden="true">▾</span></summary>
+      <div class="groupBody">
+        <button id="midiBtn" type="button" style="width:100%">Conectar MIDI</button>
+        <p id="midiStatus">MIDI desligado. Pedal de expressão/footswitch via USB; Bluetooth só para controle, nunca para o áudio.</p>
+        <div class="row" style="margin-top:10px">
+          <button id="learnExpr" type="button">Aprender: expressão</button>
+          <button id="learnNext" type="button">Aprender: próxima</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="learnPrev" type="button">Aprender: anterior</button>
+          <button id="learnTap" type="button">Aprender: tap</button>
+        </div>
+        <p id="midiMapLine">Sem mapeamento. Program Change troca de preset pela posição na setlist.</p>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary><span><span class="gTitle">Como usar</span>
+        <span class="gSub">passo a passo e atalhos do notebook</span></span>
+        <span class="chev" aria-hidden="true">▾</span></summary>
+      <div class="groupBody">
+        <p class="hint" style="margin-top:0">
+          1. Teclado → celular/notebook por USB. 2. LIGAR e liberar o áudio.
+          3. Ajuste a entrada mirando a marca −18 dB (picos até −6).
+          4. Monte a setlist, salve cada música e toque em <strong>Palco</strong>: tela acesa, nome enorme, só anterior/próxima/tap.
+        </p>
+        <p class="hint">Notebook: <kbd>Espaço</kbd> liga/desliga · <kbd>←</kbd><kbd>→</kbd> preset · <kbd>T</kbd> tap · <kbd>P</kbd> palco · <kbd>I</kbd> input on/off.</p>
+        <p class="hint">Latência real só se prova tocando no seu aparelho com o seu cabo/interface. Se piano rítmico atrasar, use saída com fio e feche outros apps.</p>
+      </div>
+    </details>
+  </div>
 </main>
 
 <footer>Stage Synth • WebAudio • USB Audio • PWA • <span id="appVersion"></span></footer>
@@ -310,7 +446,7 @@ footer{text-align:center;color:var(--muted);font-size:.72rem;margin-top:14px}
    expressão → delay A/B → bus | expressão → reverb A/B → bus
    Cauda do reverb → freeze/shimmer → volta ao send do reverb.
    bus → master → medidor → limiter → saída. */
-const APP_VERSION = "2026-12-13.1";
+const APP_VERSION = "2026-12-13.2";
 const el = id => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const pct = v => Math.round(v * 100) + "%";
@@ -1093,6 +1229,29 @@ document.addEventListener?.("keydown", event => {
   else if (event.key === "i" || event.key === "I") toggleInput();
   else if (event.key === "Escape" && stageMode) setStageMode(false);
 });
+
+
+/* ---------- telas Tocar / Ajustar (só interface) ---------- */
+const VIEW_KEY = "synteclado_view";
+function setView(adjust) {
+  document.body.classList.toggle("view-adjust", adjust);
+  el("viewPlayBtn").setAttribute("aria-pressed", String(!adjust));
+  el("viewAdjustBtn").setAttribute("aria-pressed", String(adjust));
+  try { localStorage.setItem(VIEW_KEY, adjust ? "ajustar" : "tocar"); } catch {}
+}
+el("viewPlayBtn").onclick = () => setView(false);
+el("viewAdjustBtn").onclick = () => setView(true);
+setView(localStorage.getItem(VIEW_KEY) === "ajustar");
+/* No notebook os grupos já abrem (painéis lado a lado); no celular,
+   só o primeiro, para a tela de ajuste nascer limpa. */
+const wideScreen = window.matchMedia?.("(min-width: 1024px)");
+function syncGroupsOpen() {
+  document.querySelectorAll?.("details.group").forEach((group, i) => {
+    group.open = wideScreen?.matches ? true : i === 0;
+  });
+}
+wideScreen?.addEventListener?.("change", syncGroupsOpen);
+syncGroupsOpen();
 
 /* ---------- início ---------- */
 el("appVersion").textContent = "v" + APP_VERSION;

@@ -167,6 +167,18 @@ const linkedKinds = (a, b) => connections.some(([x, y]) =>
   check("layout notebook (media query larga)", html.includes("min-width:1120px"));
   check("modo palco presente", html.includes("stageOverlay"));
 
+  // Interface v2: telas Tocar/Ajustar, grupos recolhíveis, IDs únicos
+  check("telas Tocar/Ajustar presentes",
+    html.includes('id="viewPlayBtn"') && html.includes('id="viewAdjustBtn"') &&
+    html.includes('id="playView"') && html.includes('id="adjustView"'));
+  check("grupos recolhíveis por função",
+    (html.match(/<details class="group/g) || []).length >= 6);
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
+  check("nenhum ID duplicado na interface nova",
+    new Set(ids).size === ids.length);
+  check("grafite + cobre, sem CDN novo",
+    html.includes("--copper") && !html.includes("https://cdn"));
+
   // Migração de preset antigo
   const migrated = S.migratePreset(JSON.parse(store["preset_Antigo"]), "Antigo");
   check("migração v1→v2 mantém master", migrated.controls.master === 0.7);

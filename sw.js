@@ -1,7 +1,7 @@
 /* Stage Synth — service worker.
    Network-first: sempre tenta a versão nova (não fica preso em cache velho);
    sem rede, serve a última versão guardada. Sem CDN: offline de verdade. */
-const CACHE = "stage-synth-v2-2026-12-13";
+const CACHE = "stage-synth-v3-2026-12-13";
 const ASSETS = ["index.html", "manifest.webmanifest", "icon.svg"];
 
 self.addEventListener("install", event => {
