@@ -4,7 +4,7 @@ O celular (ou o notebook) como rack de efeitos para teclado ao vivo: ligou via U
 
 **Site:** https://david-casimiro.github.io/SynTeclado/
 
-**Download Windows (executável):** https://github.com/David-Casimiro/SynTeclado/releases/tag/desktop-latest — instalador e versão portátil (Electron, o mesmo app rodando nativo no notebook, offline). Detalhes em [`desktop/`](desktop/README.md).
+**Download Windows (executável):** [aba Actions](https://github.com/David-Casimiro/SynTeclado/actions/workflows/build-desktop.yml) — abra a execução mais recente e baixe o artifact **SynTeclado-Windows** (instalador + versão portátil; precisa estar logado no GitHub). A [release desktop-latest](https://github.com/David-Casimiro/SynTeclado/releases/tag/desktop-latest) recebe os mesmos arquivos automaticamente a cada build. Detalhes em [`desktop/`](desktop/README.md).
 
 ## O problema
 
@@ -23,7 +23,6 @@ PWA de um arquivo só (`index.html`, sem framework e sem CDN — offline de verd
 - **Snapshots** Limpo/Pad/Grande para mudar a intensidade sem trocar de música.
 - **Modo palco**: tela cheia, nome da música enorme, próxima visível, tela acesa (Wake Lock), só anterior/próxima/tap/input.
 - **Pedal MIDI USB** (Web MIDI): expressão (CC), próxima/anterior, tap, com aprendizado por toque; Program Change carrega pela posição na setlist.
-- **Interface em duas telas** (grafite + cobre, limpa): no celular, **Tocar** mostra só o que se usa com a mão no teclado — música atual/próxima, anterior/próxima grandes, snapshots, master e tap tempo — e **Ajustar** guarda o ajuste fino em grupos recolhíveis por função (Entrada e EQ, Modulação, Delay, Reverb e ambiente, Músicas e setlist, Pedal/MIDI, Como usar). Status, medidor e clip ficam sempre visíveis nas duas telas; a tela escolhida é lembrada. No notebook as duas ficam lado a lado, com os grupos abertos em painéis.
 - **Notebook**: layout em grade que usa a tela larga e atalhos — `Espaço` liga/desliga, `←`/`→` preset, `T` tap, `P` palco, `I` input.
 - Erro sempre visível com próximo passo (microfone negado, shimmer/MIDI indisponíveis, service worker).
 
