@@ -4,6 +4,8 @@ O celular (ou o notebook) como rack de efeitos para teclado ao vivo: ligou via U
 
 **Site:** https://david-casimiro.github.io/SynTeclado/
 
+**Download Windows (executável):** https://github.com/David-Casimiro/SynTeclado/releases/tag/desktop-latest — instalador e versão portátil (Electron, o mesmo app rodando nativo no notebook, offline). Detalhes em [`desktop/`](desktop/README.md).
+
 ## O problema
 
 Efeitos de palco para o teclado sem carregar pedaleira nem notebook — e sem perder o estéreo do instrumento, sem delay fora do tempo da música e sem a tela apagar no meio do culto.
