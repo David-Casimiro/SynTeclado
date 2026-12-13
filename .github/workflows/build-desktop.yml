@@ -53,12 +53,12 @@ jobs:
           if-no-files-found: error
 
       - name: Publicar na release desktop-latest
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          gh release view desktop-latest >/dev/null 2>&1 || \
-            gh release create desktop-latest --prerelease \
-              --title "SynTeclado Desktop (Windows)" \
-              --notes "Executável Windows do SynTeclado (Electron), gerado automaticamente a partir da main. Entrada de áudio via USB, saída P2 ou interface. O site continua no ar no GitHub Pages."
-          gh release upload desktop-latest desktop/dist/*.exe --clobber
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-latest
+          name: SynTeclado Desktop (Windows)
+          prerelease: true
+          body: |
+            Executável Windows do SynTeclado (Electron), gerado automaticamente a partir da main. Entrada de áudio via USB, saída P2 ou interface. O site continua no ar no GitHub Pages.
+          files: desktop/dist/*.exe
+          fail_on_unmatched_files: true
