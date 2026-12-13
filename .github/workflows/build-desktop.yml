@@ -53,12 +53,28 @@ jobs:
           if-no-files-found: error
 
       - name: Publicar na release desktop-latest
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: desktop-latest
-          name: SynTeclado Desktop (Windows)
-          prerelease: true
-          body: |
-            Executável Windows do SynTeclado (Electron), gerado automaticamente a partir da main. Entrada de áudio via USB, saída P2 ou interface. O site continua no ar no GitHub Pages.
-          files: desktop/dist/*.exe
-          fail_on_unmatched_files: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release delete desktop-latest --yes --cleanup-tag || true
+          gh release create desktop-latest --draft --prerelease \
+            --title "SynTeclado Desktop (Windows)" \
+            --notes "Executável Windows do SynTeclado (Electron), gerado automaticamente a partir da main. Entrada de áudio via USB, saída P2 ou interface. O site continua no ar no GitHub Pages."
+          for f in desktop/dist/*.exe; do
+            ok=0
+            for i in 1 2 3; do
+              if gh release upload desktop-latest "$f" --clobber; then
+                ok=1
+                break
+              fi
+              echo "upload de $f falhou (tentativa $i), tentando de novo..."
+              sleep 15
+            done
+            if [ "$ok" != "1" ]; then
+              echo "upload de $f falhou de vez"
+              exit 1
+            fi
+          done
+          gh release edit desktop-latest --draft=false --prerelease
+          gh release view desktop-latest --json assets --jq '.assets[].name'
