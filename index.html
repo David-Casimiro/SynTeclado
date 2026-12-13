@@ -2,482 +2,1116 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>Stage Synth Mobile</title>
-
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Stage Synth — SynTeclado</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#020617">
-<meta name="description" content="Teclado ao vivo no celular: filtro, tremolo, phaser, delay e reverb com WebAudio.">
+<meta name="description" content="Teclado ao vivo no celular ou notebook: EQ de palco, chorus, phaser, tremolo, delay com tap tempo, reverb, shimmer e setlist. WebAudio, PWA offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-
-
-<script src="https://cdn.tailwindcss.com"></script>
-
 <style>
-html,body{
- background:#020617;
- color:#e5e7eb;
- font-family:system-ui,-apple-system,sans-serif;
- touch-action:manipulation;
+:root{
+  --bg:#020617; --panel:#0b1220; --panel2:#0f172a; --line:#1e293b;
+  --text:#e5e7eb; --muted:#9ca3af; --accent:#22c55e; --accent2:#38bdf8;
+  --warn:#eab308; --danger:#ef4444; --btn:#1e293b;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
 }
-.section{
- border:1px solid #1e293b;
- border-radius:16px;
- padding:1rem;
+@media (prefers-color-scheme: light){
+  :root{ --bg:#eef2f7; --panel:#ffffff; --panel2:#f1f5f9; --line:#cbd5e1;
+    --text:#0f172a; --muted:#475569; --btn:#e2e8f0; }
 }
-label{
- font-size:.7rem;
- color:#9ca3af;
-}
-input[type=range]{ width:100% }
-button:active{ transform:scale(.96) }
-#meterWrap{
- height:10px;
- background:#0f172a;
- border:1px solid #1e293b;
- border-radius:9999px;
- overflow:hidden;
-}
-#meterFill{
- height:100%;
- width:0%;
- background:#22c55e;
- border-radius:9999px;
- transition:width .05s linear;
-}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation}
+body{padding:calc(12px + var(--safe-t)) calc(12px + var(--safe-r))
+  calc(96px + var(--safe-b)) calc(12px + var(--safe-l));max-width:1240px;margin:0 auto}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+h1{font-size:1.35rem;margin:0}
+header p{margin:0;color:var(--muted);font-size:.75rem;text-align:right}
+main{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:760px){ main{grid-template-columns:1fr 1fr} .wide{grid-column:1/-1} }
+@media (min-width:1120px){ main{grid-template-columns:1fr 1fr 1fr} }
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+section h2{font-size:.72rem;letter-spacing:.12em;color:var(--muted);margin:0 0 10px;font-weight:700}
+label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+  font-size:.78rem;color:var(--muted);margin-top:10px}
+label:first-of-type{margin-top:0}
+label output{color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{width:100%;height:36px;accent-color:var(--accent);margin:0;cursor:pointer}
+select,input[type=number]{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+  border-radius:10px;padding:10px;font-size:16px;min-height:48px}
+button{background:var(--btn);color:var(--text);border:1px solid var(--line);border-radius:12px;
+  min-height:48px;padding:10px 14px;font-size:.95rem;font-weight:700;cursor:pointer}
+button:active{transform:scale(.97)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1}
+.power{background:#15803d;color:#fff;border-color:#166534}
+.power.on{background:#b91c1c;border-color:#991b1b}
+.inputbtn{background:#eab308;color:#111;border-color:#a16207}
+.inputbtn.off{background:var(--btn);color:var(--muted)}
+.primary{background:#0369a1;color:#fff;border-color:#075985}
+.danger{background:#7f1d1d;color:#fff;border-color:#991b1b}
+.toggle[aria-pressed="true"]{background:#0369a1;color:#fff;border-color:#38bdf8}
+#statusLine{font-size:.85rem;margin:0 0 6px;min-height:1.2em}
+#latencyLine,#midiStatus,#midiMapLine{font-size:.78rem;color:var(--muted);margin:4px 0 0}
+#meterWrap{position:relative;height:18px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:999px;overflow:visible;margin-top:8px}
+#meterFill{height:100%;width:0%;background:var(--accent);border-radius:999px}
+.meterMark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--warn)}
+.meterMark span{position:absolute;top:-16px;left:-14px;font-size:.62rem;color:var(--muted);white-space:nowrap}
+#clipBtn{min-height:40px;padding:6px 12px;font-size:.78rem}
+#clipBtn.clipped{background:var(--danger);color:#fff;border-color:#fca5a5}
+.meterRow{display:flex;gap:10px;align-items:center;margin-top:22px}
+.meterRow #meterWrap{flex:1;margin-top:0}
+#presetNameDisplay{font-size:1.6rem;font-weight:800;line-height:1.15;margin:2px 0;overflow-wrap:anywhere}
+#nextPresetName{color:var(--muted);font-size:.85rem;margin:0 0 10px}
+.navBtn{font-size:1.05rem;min-height:64px}
+#setlist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;max-height:300px;overflow:auto}
+#setlist li{display:flex;gap:6px;align-items:stretch}
+#setlist .song{flex:1;text-align:left;font-weight:600;min-height:48px}
+#setlist li.current .song{background:#14532d;color:#fff;border-color:var(--accent)}
+#setlist .mini{flex:0 0 48px;padding:6px}
+.snapshotRow button{min-height:56px}
+.tapBtn{min-height:72px;font-size:1.2rem;background:#7c2d12;color:#fff;border-color:#ea580c}
+.hint{font-size:.75rem;color:var(--muted);margin:8px 0 0;line-height:1.45}
+kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;
+  border-radius:6px;padding:1px 6px;font-size:.72rem}
+/* Barra inferior: ações principais na zona do polegar (celular). */
+#thumbBar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:8px;
+  padding:8px calc(10px + var(--safe-r)) calc(8px + var(--safe-b)) calc(10px + var(--safe-l));
+  background:color-mix(in srgb,var(--panel) 92%,transparent);border-top:1px solid var(--line);
+  backdrop-filter:blur(8px)}
+#thumbBar button{flex:1;min-height:60px}
+@media (min-width:760px){ #thumbBar{left:auto;right:16px;bottom:16px;border:1px solid var(--line);
+  border-radius:16px;width:420px} body{padding-bottom:110px} }
+/* Modo palco: tela cheia, nome enorme, só o essencial. */
+#stageOverlay{position:fixed;inset:0;z-index:50;background:#000;color:#fff;display:none;
+  flex-direction:column;gap:14px;padding:calc(18px + var(--safe-t)) calc(18px + var(--safe-r))
+  calc(18px + var(--safe-b)) calc(18px + var(--safe-l))}
+body.stage #stageOverlay{display:flex}
+#stagePreset{font-size:clamp(2.4rem,11vw,5.5rem);font-weight:900;line-height:1.05;
+  text-align:center;margin:auto 0 0;overflow-wrap:anywhere}
+#stageNext{text-align:center;color:#9ca3af;font-size:clamp(1rem,4vw,1.5rem);margin:0}
+#stageBpm{text-align:center;color:#38bdf8;font-size:clamp(1.1rem,5vw,1.8rem);font-weight:700;margin:0}
+.stageNav{display:flex;gap:12px;margin-top:auto}
+.stageNav button{flex:1;min-height:110px;font-size:1.6rem;background:#14532d;color:#fff;border-color:#22c55e}
+.stageTools{display:flex;gap:12px}
+.stageTools button{flex:1;min-height:72px;font-size:1.1rem;background:#1e293b;color:#fff}
+footer{text-align:center;color:var(--muted);font-size:.72rem;margin-top:14px}
 </style>
 </head>
-
-<body class="p-3 max-w-md mx-auto">
-
-<header class="text-center mb-3">
- <h1 class="text-xl font-bold">Stage Synth</h1>
- <p class="text-[10px] text-gray-400">Live • Mobile • Safari</p>
+<body>
+<header>
+  <h1>Stage Synth</h1>
+  <p>SynTeclado • teclado ao vivo<br>celular e notebook • PWA offline</p>
 </header>
 
-<!-- POWER -->
-<section class="grid grid-cols-2 gap-3 mb-3">
- <button id="powerBtn" class="py-4 rounded-xl bg-green-700 font-bold">LIGAR</button>
- <button id="inputBtn" class="py-4 rounded-xl bg-yellow-500 font-bold text-black">INPUT ON</button>
-</section>
+<main>
+  <!-- STATUS / MEDIDOR -->
+  <section class="wide" aria-label="Status e medidor de entrada">
+    <h2>STATUS</h2>
+    <p id="statusLine" role="status">Desligado. Conecte o teclado (USB) e toque em LIGAR.</p>
+    <div class="meterRow">
+      <div id="meterWrap" aria-label="Medidor de nível de entrada">
+        <div id="meterFill"></div>
+        <div class="meterMark" style="left:70%"><span>alvo −18</span></div>
+        <div class="meterMark" style="left:90%"><span>−6 dB</span></div>
+      </div>
+      <button id="clipBtn" type="button" title="Toque para limpar o indicador de clip">CLIP</button>
+    </div>
+    <p id="latencyLine">Latência estimada: — (ligue para medir a saída; a entrada USB o navegador não informa). Saída com fio; Bluetooth adiciona 120–240&nbsp;ms.</p>
+  </section>
 
-<!-- STATUS + METER -->
-<section class="section mb-3">
- <p id="statusLine" class="text-xs text-gray-400 mb-2">Desligado</p>
- <div id="meterWrap"><div id="meterFill"></div></div>
-</section>
+  <!-- PRESET / SETLIST -->
+  <section class="wide" aria-label="Preset atual e setlist">
+    <h2>MÚSICA / PRESET</h2>
+    <p id="presetNameDisplay">—</p>
+    <p id="nextPresetName">Próxima: —</p>
+    <div class="row">
+      <button id="prevPreset" class="navBtn" type="button">◀ Anterior</button>
+      <button id="nextPreset" class="navBtn" type="button">Próxima ▶</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <select id="presetList" aria-label="Lista de presets" style="flex:2"></select>
+      <button id="savePreset" class="primary" type="button">Salvar</button>
+      <button id="deletePreset" class="danger" type="button">Excluir</button>
+    </div>
+    <ol id="setlist" aria-label="Setlist na ordem do culto/show"></ol>
+    <p class="hint">Setlist: toque numa música para carregar; ↑ ↓ muda a ordem. Cada preset guarda BPM, volume e todos os efeitos. A cauda de delay/reverb continua ao trocar (spillover).</p>
+  </section>
 
-<!-- INPUT + MASTER -->
-<section class="section mb-3">
- <label class="flex justify-between">
-  <span>ENTRADA</span><span id="inputGainVal">100%</span>
- </label>
- <input id="inputGain" type="range" min="0" max="1.5" step="0.01" value="1">
- <label class="flex justify-between mt-3">
-  <span>MASTER</span><span id="masterVal">80%</span>
- </label>
- <input id="master" type="range" min="0" max="1.2" step="0.01" value="0.8">
-</section>
+  <!-- SNAPSHOTS -->
+  <section aria-label="Snapshots rápidos">
+    <h2>SNAPSHOTS</h2>
+    <div class="row snapshotRow">
+      <button id="snapshotLimpo" type="button">Limpo</button>
+      <button id="snapshotPad" type="button">Pad</button>
+      <button id="snapshotGrande" type="button">Grande</button>
+    </div>
+    <p class="hint">Intensidade sem trocar de música: Limpo (piano presente), Pad (wash + swell), Grande (tudo aberto).</p>
+    <label><span>ENTRADA</span><output id="inputGainVal">100%</output></label>
+    <input id="inputGain" type="range" min="0" max="1.5" step="0.01" value="1">
+    <label><span>MASTER (volume do preset)</span><output id="masterVal">80%</output></label>
+    <input id="master" type="range" min="0" max="1.2" step="0.01" value="0.8">
+  </section>
 
-<!-- PRESETS -->
-<section class="section mb-3">
- <label>PRESET</label>
- <div class="flex gap-2">
-  <select id="presetList" class="flex-1 bg-black border border-slate-700 rounded p-2 text-sm min-w-0"></select>
-  <button id="savePreset" class="px-3 bg-blue-600 rounded">SALVAR</button>
-  <button id="deletePreset" class="px-3 bg-red-800 rounded">EXCLUIR</button>
- </div>
-</section>
+  <!-- EQ DE PALCO -->
+  <section aria-label="Equalizador de palco">
+    <h2>EQ DE PALCO</h2>
+    <label><span>HIGH-PASS (tira lama/rumble)</span><output id="highpassVal">80 Hz</output></label>
+    <input id="highpass" type="range" min="20" max="300" step="5" value="80">
+    <label><span>GRAVES</span><output id="lowGainVal">0 dB</output></label>
+    <input id="lowGain" type="range" min="-12" max="12" step="0.5" value="0">
+    <label><span>LAMA ~250 Hz</span><output id="midGainVal">0 dB</output></label>
+    <input id="midGain" type="range" min="-12" max="12" step="0.5" value="0">
+    <label><span>PRESENÇA ~3,5 kHz</span><output id="presenceGainVal">0 dB</output></label>
+    <input id="presenceGain" type="range" min="-12" max="12" step="0.5" value="0">
+    <label><span>TONE (passa-baixas, no máximo = aberto)</span><output id="toneVal">16.0 kHz</output></label>
+    <input id="tone" type="range" min="400" max="16000" step="100" value="16000">
+    <label><span>COMPRESSOR LEVE (segura o nível)</span><output id="compAmountVal">30%</output></label>
+    <input id="compAmount" type="range" min="0" max="1" step="0.01" value="0.3">
+    <p class="hint">Pad embolando com o baixo? Suba o high-pass para 150–250 Hz e corte a lama. Ajuste com a banda tocando, não solo.</p>
+  </section>
 
-<!-- FILTER -->
-<section class="section mb-3">
- <label class="flex justify-between">
-  <span>FILTER CUTOFF</span><span id="filterCutoffVal">2000 Hz</span>
- </label>
- <input id="filterCutoff" type="range" min="100" max="8000" step="10" value="2000">
-</section>
+  <!-- MODULAÇÃO -->
+  <section aria-label="Chorus, phaser e tremolo">
+    <h2>MODULAÇÃO</h2>
+    <label><span>CHORUS ESTÉREO MIX</span><output id="chorusMixVal">15%</output></label>
+    <input id="chorusMix" type="range" min="0" max="1" step="0.01" value="0.15">
+    <label><span>CHORUS RATE</span><output id="chorusRateVal">0.8 Hz</output></label>
+    <input id="chorusRate" type="range" min="0.1" max="3" step="0.1" value="0.8">
+    <label><span>CHORUS PROFUNDIDADE</span><output id="chorusDepthVal">50%</output></label>
+    <input id="chorusDepth" type="range" min="0" max="1" step="0.01" value="0.5">
+    <label><span>PHASER MIX</span><output id="phaserMixVal">10%</output></label>
+    <input id="phaserMix" type="range" min="0" max="1" step="0.01" value="0.1">
+    <label><span>TREMOLO MIX</span><output id="tremoloMixVal">10%</output></label>
+    <input id="tremoloMix" type="range" min="0" max="1" step="0.01" value="0.1">
+    <label><span>TREMOLO RATE</span><output id="tremoloRateVal">5.0 Hz</output></label>
+    <input id="tremoloRate" type="range" min="1" max="10" step="0.1" value="5">
+  </section>
 
-<!-- TREMOLO -->
-<section class="section mb-3">
- <label class="flex justify-between">
-  <span>TREMOLO MIX</span><span id="tremoloMixVal">20%</span>
- </label>
- <input id="tremoloMix" type="range" min="0" max="1" step="0.01" value="0.2">
- <label class="flex justify-between mt-3">
-  <span>TREMOLO RATE</span><span id="tremoloRateVal">5.0 Hz</span>
- </label>
- <input id="tremoloRate" type="range" min="1" max="10" step="0.1" value="5">
-</section>
+  <!-- DELAY -->
+  <section aria-label="Delay com tap tempo">
+    <h2>DELAY</h2>
+    <div class="row">
+      <button id="tapBtn" class="tapBtn" type="button">TAP</button>
+      <div>
+        <label for="bpmInput"><span>BPM</span></label>
+        <input id="bpmInput" type="number" min="30" max="240" step="1" value="72" style="width:100%">
+      </div>
+      <div>
+        <label for="subdivision"><span>SUBDIVISÃO</span></label>
+        <select id="subdivision" style="width:100%">
+          <option value="half">Mínima (2×)</option>
+          <option value="quarter">Semínima (1×)</option>
+          <option value="dotted" selected>Colcheia pontuada (¾)</option>
+          <option value="eighth">Colcheia (½)</option>
+        </select>
+      </div>
+    </div>
+    <p class="hint" id="delayTimeVal">Tempo do delay: 0.63 s</p>
+    <label><span>DELAY MIX</span><output id="delayMixVal">22%</output></label>
+    <input id="delayMix" type="range" min="0" max="1" step="0.01" value="0.22">
+    <label><span>REPETIÇÕES (feedback)</span><output id="delayFeedbackVal">35%</output></label>
+    <input id="delayFeedback" type="range" min="0" max="0.85" step="0.01" value="0.35">
+    <label><span>TONE DAS REPETIÇÕES</span><output id="delayToneVal">3.5 kHz</output></label>
+    <input id="delayTone" type="range" min="600" max="8000" step="100" value="3500">
+  </section>
 
-<!-- PHASER -->
-<section class="section mb-3">
- <label class="flex justify-between">
-  <span>PHASER MIX</span><span id="phaserMixVal">15%</span>
- </label>
- <input id="phaserMix" type="range" min="0" max="1" step="0.01" value="0.15">
-</section>
+  <!-- REVERB -->
+  <section aria-label="Reverb, shimmer, freeze e swell">
+    <h2>REVERB</h2>
+    <label for="reverbType"><span>TIPO</span></label>
+    <select id="reverbType" style="width:100%">
+      <option value="sala">Sala (curto, presença)</option>
+      <option value="hall" selected>Hall (culto/concerto)</option>
+      <option value="plate">Plate (denso, anos 80)</option>
+    </select>
+    <label><span>REVERB MIX</span><output id="reverbMixVal">28%</output></label>
+    <input id="reverbMix" type="range" min="0" max="1" step="0.01" value="0.28">
+    <label><span>DECAY</span><output id="reverbDecayVal">2.4 s</output></label>
+    <input id="reverbDecay" type="range" min="0.5" max="4" step="0.1" value="2.4">
+    <label><span>PREDELAY</span><output id="reverbPredelayVal">40 ms</output></label>
+    <input id="reverbPredelay" type="range" min="0" max="200" step="5" value="40">
+    <label><span>DAMPING (escurece a cauda)</span><output id="reverbDampingVal">4.5 kHz</output></label>
+    <input id="reverbDamping" type="range" min="800" max="12000" step="100" value="4500">
+    <label><span>SHIMMER (oitava na cauda)</span><output id="shimmerMixVal">0%</output></label>
+    <input id="shimmerMix" type="range" min="0" max="1" step="0.01" value="0">
+    <div class="row" style="margin-top:10px">
+      <button id="freezeBtn" class="toggle" type="button" aria-pressed="false">Freeze</button>
+      <button id="swellBtn" class="toggle" type="button" aria-pressed="false">Swell auto</button>
+    </div>
+    <label><span>SWELL — TEMPO DE ATAQUE</span><output id="swellTimeVal">1.2 s</output></label>
+    <input id="swellTime" type="range" min="0.3" max="3" step="0.1" value="1.2">
+    <p class="hint">Freeze segura a cauda como pad. Swell auto sobe o volume devagar a cada ataque (experimental: pedal de expressão faz melhor).</p>
+  </section>
 
-<!-- DELAY -->
-<section class="section mb-3">
- <label class="flex justify-between">
-  <span>DELAY MIX</span><span id="delayMixVal">25%</span>
- </label>
- <input id="delayMix" type="range" min="0" max="1" step="0.01" value="0.25">
- <label class="flex justify-between mt-3">
-  <span>DELAY TIME</span><span id="delayTimeVal">0.35 s</span>
- </label>
- <input id="delayTime" type="range" min="0.1" max="0.8" step="0.01" value="0.35">
-</section>
+  <!-- MIDI -->
+  <section aria-label="Pedal MIDI">
+    <h2>PEDAL / MIDI USB</h2>
+    <button id="midiBtn" type="button" style="width:100%">Conectar MIDI</button>
+    <p id="midiStatus">MIDI desligado. Pedal de expressão/footswitch via USB; Bluetooth só para controle, nunca para o áudio.</p>
+    <div class="row" style="margin-top:10px">
+      <button id="learnExpr" type="button">Aprender: expressão</button>
+      <button id="learnNext" type="button">Aprender: próxima</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="learnPrev" type="button">Aprender: anterior</button>
+      <button id="learnTap" type="button">Aprender: tap</button>
+    </div>
+    <p id="midiMapLine">Sem mapeamento. Program Change troca de preset pela posição na setlist.</p>
+  </section>
 
-<!-- REVERB -->
-<section class="section mb-4">
- <label class="flex justify-between">
-  <span>REVERB MIX</span><span id="reverbMixVal">30%</span>
- </label>
- <input id="reverbMix" type="range" min="0" max="1" step="0.01" value="0.3">
-</section>
+  <!-- AJUDA -->
+  <section aria-label="Ajuda e atalhos">
+    <h2>COMO USAR</h2>
+    <p class="hint">
+      1. Teclado → celular/notebook por USB. 2. LIGAR e liberar o áudio.
+      3. Ajuste a entrada mirando a marca −18 dB (picos até −6).
+      4. Monte a setlist, salve cada música e toque em <strong>Palco</strong>: tela acesa, nome enorme, só anterior/próxima/tap.
+    </p>
+    <p class="hint">Notebook: <kbd>Espaço</kbd> liga/desliga · <kbd>←</kbd><kbd>→</kbd> preset · <kbd>T</kbd> tap · <kbd>P</kbd> palco · <kbd>I</kbd> input on/off.</p>
+    <p class="hint">Latência real só se prova tocando no seu aparelho com o seu cabo/interface. Se piano rítmico atrasar, use saída com fio e feche outros apps.</p>
+  </section>
+</main>
 
-<footer class="text-center text-[9px] text-gray-500">
- Stage Synth • WebAudio • USB Audio • PWA
-</footer>
+<footer>Stage Synth • WebAudio • USB Audio • PWA • <span id="appVersion"></span></footer>
+
+<!-- Barra do polegar -->
+<nav id="thumbBar" aria-label="Ações principais">
+  <button id="powerBtn" class="power" type="button">LIGAR</button>
+  <button id="inputBtn" class="inputbtn" type="button">INPUT ON</button>
+  <button id="stageBtn" type="button">Palco</button>
+</nav>
+
+<!-- Modo palco -->
+<div id="stageOverlay" role="dialog" aria-label="Modo palco">
+  <p id="stagePreset">—</p>
+  <p id="stageBpm">72 BPM</p>
+  <p id="stageNext">Próxima: —</p>
+  <div class="stageNav">
+    <button id="stagePrev" type="button">◀ Anterior</button>
+    <button id="stageNextBtn" type="button">Próxima ▶</button>
+  </div>
+  <div class="stageTools">
+    <button id="stageTap" type="button">TAP</button>
+    <button id="stageInput" type="button">INPUT ON</button>
+    <button id="stageExit" type="button">Sair do palco</button>
+  </div>
+</div>
 
 <script>
 "use strict";
-
-/* ================= UTILS ================= */
+/* SynTeclado — Stage Synth
+   Cadeia: entrada estéreo → ganho → EQ de palco → compressor → tone →
+   chorus estéreo → phaser → tremolo → swell → expressão → bus
+   Sends paralelos (spillover com unidades duplas em crossfade):
+   expressão → delay A/B → bus | expressão → reverb A/B → bus
+   Cauda do reverb → freeze/shimmer → volta ao send do reverb.
+   bus → master → medidor → limiter → saída. */
+const APP_VERSION = "2026-12-13.1";
 const el = id => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const pct = v => Math.round(v * 100) + "%";
 const num = id => parseFloat(el(id).value);
-
-/* ================= CONSTANTES ================= */
-const PHASER_BASE_DELAY = 0.0035;   // s, centro da varredura do phaser
-const PHASER_DEPTH = 0.0015;        // s, excursão do LFO no delay do phaser
-const PHASER_RATE = 0.5;            // Hz
-const DELAY_FEEDBACK = 0.35;        // repetições do delay
-const REVERB_SECONDS = 1.8;         // duração do impulso do reverb
+const RAMP = 0.03;               // s, suavização de parâmetros
+const SPILL_SECONDS = 2.5;       // s, cauda mantida na troca de preset
 const PRESET_PREFIX = "preset_";
+const ORDER_KEY = "synteclado_setlist_order";
+const SEEDED_KEY = "synteclado_seeded_v2";
+const MIDI_MAP_KEY = "synteclado_midi_map";
+const SUBDIVISIONS = { half: 2, quarter: 1, dotted: 0.75, eighth: 0.5 };
+const PHASER_BASE_DELAY = 0.0035, PHASER_DEPTH = 0.0015, PHASER_RATE = 0.5;
+const CHORUS_BASE_DELAY = 0.018, CHORUS_MAX_DEPTH = 0.006;
+const FREEZE_FEEDBACK = 0.92, SHIMMER_MAX_FEEDBACK = 0.55;
+const CLIP_PEAK = 0.98, SWELL_ONSET_PEAK = 0.25, SWELL_QUIET_PEAK = 0.08;
 
-/* Todos os controles que um preset salva e restaura. */
-const PRESET_CONTROLS = [
- "inputGain", "master", "filterCutoff",
- "tremoloMix", "tremoloRate", "phaserMix",
- "delayMix", "delayTime", "reverbMix"
-];
+const DEFAULTS = {
+  inputGain: 1, master: 0.8, highpass: 80, lowGain: 0, midGain: 0,
+  presenceGain: 0, tone: 16000, compAmount: 0.3,
+  chorusMix: 0.15, chorusRate: 0.8, chorusDepth: 0.5,
+  phaserMix: 0.1, tremoloMix: 0.1, tremoloRate: 5,
+  delayMix: 0.22, delayFeedback: 0.35, delayTone: 3500,
+  reverbMix: 0.28, reverbDecay: 2.4, reverbPredelay: 40,
+  reverbDamping: 4500, shimmerMix: 0, swellTime: 1.2
+};
+const CONTROL_IDS = Object.keys(DEFAULTS);
+const LABELS = {
+  inputGain: pct, master: pct, chorusMix: pct, chorusDepth: pct,
+  phaserMix: pct, tremoloMix: pct, delayMix: pct, delayFeedback: pct,
+  reverbMix: pct, shimmerMix: pct, compAmount: pct,
+  highpass: v => Math.round(v) + " Hz",
+  lowGain: v => v.toFixed(1) + " dB", midGain: v => v.toFixed(1) + " dB",
+  presenceGain: v => v.toFixed(1) + " dB",
+  tone: v => (v / 1000).toFixed(1) + " kHz",
+  delayTone: v => (v / 1000).toFixed(1) + " kHz",
+  reverbDamping: v => (v / 1000).toFixed(1) + " kHz",
+  chorusRate: v => v.toFixed(1) + " Hz", tremoloRate: v => v.toFixed(1) + " Hz",
+  reverbDecay: v => v.toFixed(1) + " s", swellTime: v => v.toFixed(1) + " s",
+  reverbPredelay: v => Math.round(v) + " ms"
+};
+const SNAPSHOTS = {
+  Limpo:  { chorusMix: 0.08, phaserMix: 0.05, tremoloMix: 0, delayMix: 0.1,
+            delayFeedback: 0.25, reverbMix: 0.15, reverbDecay: 1.6,
+            shimmerMix: 0, compAmount: 0.3, swellOn: false },
+  Pad:    { chorusMix: 0.3, phaserMix: 0.12, tremoloMix: 0.15, delayMix: 0.2,
+            delayFeedback: 0.4, reverbMix: 0.45, reverbDecay: 3.5,
+            shimmerMix: 0.25, compAmount: 0.35, swellOn: true },
+  Grande: { chorusMix: 0.22, phaserMix: 0.15, tremoloMix: 0.1, delayMix: 0.3,
+            delayFeedback: 0.45, reverbMix: 0.4, reverbDecay: 3,
+            shimmerMix: 0.15, compAmount: 0.5, swellOn: false }
+};
 
-/* ================= ESTADO ================= */
-let ctx = null;
-let running = false;
-let inputOn = true;
-let meterRaf = null;
+let ctx = null, nodes = null, running = false, inputOn = true;
+let meterRaf = null, clipped = false, prevPeak = 0, lastSwellAt = 0;
+let currentPreset = null;        // nome do preset carregado
+let bpm = 72, subdivision = "dotted", reverbType = "hall", swellOn = false;
+let freezeOn = false, stageMode = false, wakeLock = null;
+let tapTimes = [], midiAccess = null, midiLearnTarget = null;
+let midiMap = loadJson(MIDI_MAP_KEY, {});
+let renderedReverb = { type: null, decay: null };
 
-/* Nós do grafo de áudio (criados em buildGraph). */
-let nodes = null;
-
-/* ================= GRAFO DE ÁUDIO =================
-   mic → inputGain → filter → tremolo → phaser (dry/wet) → bus
-   bus → master → analyser → limiter → saída
-   phaser ──► delay (+feedback) ──► bus
-   phaser ──► convolver (reverb) ──► bus
-   Os efeitos são paralelos (send): o som seco nunca some e
-   mix 0 em delay/reverb não silencia o instrumento. */
-function buildGraph(stream) {
-  const input = ctx.createMediaStreamSource(stream);
-
-  const inputGain = ctx.createGain();
-  const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-
-  /* Tremolo: LFO senoidal modulando o ganho em torno de (1 - depth/2),
-     com excursão depth/2. Ganho fica sempre entre (1 - depth) e 1. */
-  const tremoloGain = ctx.createGain();
-  const tremoloLFO = ctx.createOscillator();
-  const tremoloDepth = ctx.createGain();
-
-  /* Phaser: delay curto modulado por LFO, misturado seco/molhado. */
-  const phaserDry = ctx.createGain();
-  const phaserWet = ctx.createGain();
-  const phaserDelay = ctx.createDelay(0.02);
-  const phaserLFO = ctx.createOscillator();
-  const phaserDepth = ctx.createGain();
-  const phaserSum = ctx.createGain();
-
-  /* Delay com repetição (feedback) e mix paralelo. */
-  const delay = ctx.createDelay(1);
-  const delayFeedback = ctx.createGain();
-  const delayWet = ctx.createGain();
-
-  /* Reverb por convolução, em paralelo, com mix próprio. */
-  const reverb = ctx.createConvolver();
-  const reverbWet = ctx.createGain();
-
-  const bus = ctx.createGain();
-  const master = ctx.createGain();
-  const analyser = ctx.createAnalyser();
-  analyser.fftSize = 512;
-
-  /* Limitador: protege a saída de picos quando o master passa de 1. */
-  const limiter = ctx.createDynamicsCompressor();
-  limiter.threshold.value = -12;
-  limiter.knee.value = 20;
-  limiter.ratio.value = 12;
-  limiter.attack.value = 0.002;
-  limiter.release.value = 0.1;
-
-  /* Cadeia principal. */
-  input.connect(inputGain);
-  inputGain.connect(filter);
-  filter.connect(tremoloGain);
-  tremoloGain.connect(phaserDry);
-  tremoloGain.connect(phaserDelay);
-  phaserDelay.connect(phaserWet);
-  phaserDry.connect(phaserSum);
-  phaserWet.connect(phaserSum);
-  phaserSum.connect(bus);
-
-  /* Sends paralelos. */
-  phaserSum.connect(delay);
-  delay.connect(delayFeedback);
-  delayFeedback.connect(delay);
-  delay.connect(delayWet);
-  delayWet.connect(bus);
-  phaserSum.connect(reverb);
-  reverb.connect(reverbWet);
-  reverbWet.connect(bus);
-
-  /* Saída. */
-  bus.connect(master);
-  master.connect(analyser);
-  analyser.connect(limiter);
-  limiter.connect(ctx.destination);
-
-  /* LFOs com profundidade escalada (nunca jogam o parâmetro p/ negativo). */
-  tremoloLFO.connect(tremoloDepth);
-  tremoloDepth.connect(tremoloGain.gain);
-  phaserLFO.connect(phaserDepth);
-  phaserDepth.connect(phaserDelay.delayTime);
-  phaserDelay.delayTime.value = PHASER_BASE_DELAY;
-  phaserDepth.gain.value = PHASER_DEPTH;
-  phaserLFO.frequency.value = PHASER_RATE;
-
-  reverb.buffer = makeImpulse(REVERB_SECONDS);
-
-  tremoloLFO.start();
-  phaserLFO.start();
-
-  return {
-    inputGain, filter, tremoloGain, tremoloLFO, tremoloDepth,
-    phaserDry, phaserWet, delay, delayWet, reverbWet,
-    master, analyser
-  };
+function loadJson(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; }
+  catch { return fallback; }
 }
+function setStatus(text) { el("statusLine").textContent = text; }
+function delaySeconds() { return clamp((60 / bpm) * SUBDIVISIONS[subdivision], 0.05, 2); }
 
-/* Impulso de reverb: ruído estéreo com decaimento exponencial. */
-function makeImpulse(seconds) {
-  const len = Math.floor(ctx.sampleRate * seconds);
+/* ---------- impulso de reverb procedural por tipo ---------- */
+function makeImpulse(type, decaySeconds) {
+  const len = Math.floor(ctx.sampleRate * decaySeconds);
   const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  const exponent = type === "sala" ? 2.6 : type === "plate" ? 1.6 : 2.0;
+  const earlyTaps = type === "plate" ? 24 : type === "sala" ? 14 : 8;
   for (let c = 0; c < 2; c++) {
     const d = buf.getChannelData(c);
     for (let i = 0; i < len; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, exponent);
+    }
+    // Reflexões iniciais: densidade que diferencia sala/plate de hall.
+    for (let t = 0; t < earlyTaps; t++) {
+      const at = Math.floor(ctx.sampleRate * (0.008 + Math.random() * 0.07));
+      if (at < len) d[at] += (Math.random() * 2 - 1) * 0.35 * (1 - t / earlyTaps);
     }
   }
   return buf;
 }
 
-/* Aplica os valores dos controles aos nós de áudio. */
-function applyParams() {
+/* ---------- unidades com spillover (delay e reverb duplos) ---------- */
+function makeDelayUnit(bus) {
+  const input = ctx.createGain(); input.gain.value = 0;
+  const delay = ctx.createDelay(2.5);
+  const feedback = ctx.createGain();
+  const loopFilter = ctx.createBiquadFilter(); loopFilter.type = "lowpass";
+  const wet = ctx.createGain(); wet.gain.value = 0;
+  input.connect(delay); delay.connect(wet); wet.connect(bus);
+  delay.connect(feedback); feedback.connect(loopFilter); loopFilter.connect(delay);
+  return { input, delay, feedback, loopFilter, wet };
+}
+function makeReverbUnit(reverbSum) {
+  const input = ctx.createGain(); input.gain.value = 0;
+  const predelay = ctx.createDelay(0.3);
+  const convolver = ctx.createConvolver();
+  const damping = ctx.createBiquadFilter(); damping.type = "lowpass";
+  const wet = ctx.createGain(); wet.gain.value = 0;
+  input.connect(predelay); predelay.connect(convolver);
+  convolver.connect(damping); damping.connect(wet); wet.connect(reverbSum);
+  return { input, predelay, convolver, damping, wet };
+}
+
+/* ---------- grafo ---------- */
+function buildGraph(stream) {
+  const source = ctx.createMediaStreamSource(stream);
+  const inputGain = ctx.createGain();
+  const inputAnalyser = ctx.createAnalyser(); inputAnalyser.fftSize = 1024;
+  const highpass = ctx.createBiquadFilter(); highpass.type = "highpass";
+  const lowShelf = ctx.createBiquadFilter();
+  lowShelf.type = "lowshelf"; lowShelf.frequency.value = 180;
+  const midPeak = ctx.createBiquadFilter();
+  midPeak.type = "peaking"; midPeak.frequency.value = 250; midPeak.Q.value = 0.9;
+  const presencePeak = ctx.createBiquadFilter();
+  presencePeak.type = "peaking"; presencePeak.frequency.value = 3500; presencePeak.Q.value = 0.7;
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.attack.value = 0.01; compressor.release.value = 0.25;
+  compressor.knee.value = 18;
+  const tone = ctx.createBiquadFilter(); tone.type = "lowpass";
+
+  // Chorus estéreo: dois delays modulados em fase oposta (L/R).
+  const chorusIn = ctx.createGain(), chorusDry = ctx.createGain();
+  const chorusWet = ctx.createGain(), chorusSum = ctx.createGain();
+  const chorusDelayL = ctx.createDelay(0.05), chorusDelayR = ctx.createDelay(0.05);
+  chorusDelayL.delayTime.value = CHORUS_BASE_DELAY;
+  chorusDelayR.delayTime.value = CHORUS_BASE_DELAY;
+  const chorusMerger = ctx.createChannelMerger(2);
+  const chorusLFO = ctx.createOscillator();
+  const chorusDepthL = ctx.createGain(), chorusDepthR = ctx.createGain();
+  chorusLFO.connect(chorusDepthL); chorusDepthL.connect(chorusDelayL.delayTime);
+  chorusLFO.connect(chorusDepthR); chorusDepthR.connect(chorusDelayR.delayTime);
+  chorusIn.connect(chorusDry); chorusDry.connect(chorusSum);
+  chorusIn.connect(chorusDelayL); chorusIn.connect(chorusDelayR);
+  chorusDelayL.connect(chorusMerger, 0, 0);
+  chorusDelayR.connect(chorusMerger, 0, 1);
+  chorusMerger.connect(chorusWet); chorusWet.connect(chorusSum);
+
+  // Phaser (delay curto modulado, dry/wet).
+  const phaserDry = ctx.createGain(), phaserWet = ctx.createGain();
+  const phaserDelay = ctx.createDelay(0.02), phaserSum = ctx.createGain();
+  const phaserLFO = ctx.createOscillator(), phaserDepth = ctx.createGain();
+  phaserDelay.delayTime.value = PHASER_BASE_DELAY;
+  phaserDepth.gain.value = PHASER_DEPTH;
+  phaserLFO.frequency.value = PHASER_RATE;
+  phaserLFO.connect(phaserDepth); phaserDepth.connect(phaserDelay.delayTime);
+  chorusSum.connect(phaserDry); chorusSum.connect(phaserDelay);
+  phaserDelay.connect(phaserWet);
+  phaserDry.connect(phaserSum); phaserWet.connect(phaserSum);
+
+  // Tremolo: ganho entre (1-depth) e 1, nunca negativo.
+  const tremoloGain = ctx.createGain();
+  const tremoloLFO = ctx.createOscillator(), tremoloDepth = ctx.createGain();
+  tremoloLFO.connect(tremoloDepth); tremoloDepth.connect(tremoloGain.gain);
+  phaserSum.connect(tremoloGain);
+
+  const swellGain = ctx.createGain();
+  const expressionGain = ctx.createGain(); // pedal de expressão (MIDI CC)
+  tremoloGain.connect(swellGain); swellGain.connect(expressionGain);
+
+  const bus = ctx.createGain(), master = ctx.createGain();
+  const outAnalyser = ctx.createAnalyser(); outAnalyser.fftSize = 512;
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -12; limiter.knee.value = 20; limiter.ratio.value = 12;
+  limiter.attack.value = 0.002; limiter.release.value = 0.1;
+  expressionGain.connect(bus);
+  bus.connect(master); master.connect(outAnalyser);
+  outAnalyser.connect(limiter); limiter.connect(ctx.destination);
+
+  // Sends com spillover.
+  const delaySend = ctx.createGain(); expressionGain.connect(delaySend);
+  const delayUnits = [makeDelayUnit(bus), makeDelayUnit(bus)];
+  delayUnits.forEach(u => delaySend.connect(u.input));
+  const reverbSend = ctx.createGain(); expressionGain.connect(reverbSend);
+  const reverbSum = ctx.createGain(); reverbSum.connect(bus);
+  const reverbUnits = [makeReverbUnit(reverbSum), makeReverbUnit(reverbSum)];
+  reverbUnits.forEach(u => reverbSend.connect(u.input));
+
+  // Freeze + shimmer: cauda volta ao send do reverb, com filtro no loop.
+  const freezeFilter = ctx.createBiquadFilter();
+  freezeFilter.type = "lowpass"; freezeFilter.frequency.value = 3800;
+  const freezeGain = ctx.createGain(); freezeGain.gain.value = 0;
+  reverbSum.connect(freezeGain); freezeGain.connect(freezeFilter);
+  freezeFilter.connect(reverbSend);
+  const shimmerGain = ctx.createGain(); shimmerGain.gain.value = 0;
+  shimmerGain.connect(freezeFilter);
+
+  source.connect(inputGain); inputGain.connect(inputAnalyser);
+  inputAnalyser.connect(highpass); highpass.connect(lowShelf);
+  lowShelf.connect(midPeak); midPeak.connect(presencePeak);
+  presencePeak.connect(compressor); compressor.connect(tone);
+  tone.connect(chorusIn);
+
+  chorusLFO.start(); phaserLFO.start(); tremoloLFO.start();
+  reverbUnits[0].convolver.buffer = makeImpulse(reverbType, num("reverbDecay"));
+  renderedReverb = { type: reverbType, decay: num("reverbDecay") };
+
+  return { inputGain, inputAnalyser, highpass, lowShelf, midPeak, presencePeak,
+    compressor, tone, chorusDry, chorusWet, chorusLFO, chorusDepthL, chorusDepthR,
+    phaserDry, phaserWet, tremoloGain, tremoloLFO, tremoloDepth,
+    swellGain, expressionGain, delayUnits, activeDelay: 0,
+    reverbUnits, activeReverb: 0, reverbSum, freezeGain, shimmerGain,
+    shimmerNode: null, master, outAnalyser };
+}
+
+/* Shimmer granular (+12 semitons) só na cauda; falha vira aviso visível. */
+const SHIMMER_WORKLET = `
+class SyntShimmer extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.size = Math.floor(sampleRate * 1.2);
+    this.buf = [new Float32Array(this.size), new Float32Array(this.size)];
+    this.write = 0; this.phase = 0;
+    this.grain = Math.floor(sampleRate * 0.09);
+  }
+  process(inputs, outputs) {
+    const input = inputs[0], output = outputs[0];
+    if (!input.length) return true;
+    for (let i = 0; i < output[0].length; i++) {
+      for (let c = 0; c < 2; c++) {
+        const inp = input[Math.min(c, input.length - 1)][i] || 0;
+        this.buf[c][this.write] = inp;
+        let acc = 0;
+        for (let g = 0; g < 2; g++) {
+          const ph = (this.phase + g * 0.5) % 1;
+          const back = Math.floor(ph * this.grain);
+          const idx = (this.write - back + this.size * 2) % this.size;
+          acc += this.buf[c][idx] * Math.sin(Math.PI * ph) ** 2;
+        }
+        output[c][i] = acc * 0.8;
+      }
+      this.write = (this.write + 1) % this.size;
+      this.phase = (this.phase + 1 / this.grain) % 1;
+    }
+    return true;
+  }
+}
+registerProcessor("synt-shimmer", SyntShimmer);`;
+
+async function setupShimmer() {
+  try {
+    if (!ctx.audioWorklet || typeof AudioWorkletNode === "undefined") {
+      throw new Error("AudioWorklet indisponível neste navegador");
+    }
+    const url = URL.createObjectURL(new Blob([SHIMMER_WORKLET], { type: "text/javascript" }));
+    await ctx.audioWorklet.addModule(url);
+    URL.revokeObjectURL(url);
+    const node = new AudioWorkletNode(ctx, "synt-shimmer",
+      { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+    nodes.reverbSum.connect(node); node.connect(nodes.shimmerGain);
+    nodes.shimmerNode = node;
+  } catch (err) {
+    el("shimmerMix").disabled = true;
+    setStatus("Shimmer indisponível (" + err.message + "). O resto funciona; use Chrome/Edge atualizados para o shimmer.");
+  }
+}
+
+/* ---------- aplicar parâmetros ---------- */
+function ramp(param, value, seconds = RAMP) {
+  if (ctx) param.setTargetAtTime(value, ctx.currentTime, seconds);
+}
+function applyDelayUnit(unit) {
+  ramp(unit.delay.delayTime, delaySeconds());
+  ramp(unit.feedback.gain, num("delayFeedback"));
+  ramp(unit.loopFilter.frequency, num("delayTone"));
+}
+function applyReverbUnit(unit) {
+  ramp(unit.predelay.delayTime, num("reverbPredelay") / 1000);
+  ramp(unit.damping.frequency, num("reverbDamping"));
+}
+function applyParams(options = {}) {
+  updateLabels();
   if (!nodes) return;
-  const t = ctx.currentTime;
-  nodes.inputGain.gain.setTargetAtTime(inputOn ? num("inputGain") : 0, t, 0.02);
-  nodes.filter.frequency.setTargetAtTime(num("filterCutoff"), t, 0.02);
-
-  const tremDepth = num("tremoloMix");
-  nodes.tremoloGain.gain.setTargetAtTime(1 - tremDepth / 2, t, 0.02);
-  nodes.tremoloDepth.gain.setTargetAtTime(tremDepth / 2, t, 0.02);
-  nodes.tremoloLFO.frequency.setTargetAtTime(num("tremoloRate"), t, 0.02);
-
+  ramp(nodes.inputGain.gain, inputOn ? num("inputGain") : 0);
+  ramp(nodes.highpass.frequency, num("highpass"));
+  ramp(nodes.lowShelf.gain, num("lowGain"));
+  ramp(nodes.midPeak.gain, num("midGain"));
+  ramp(nodes.presencePeak.gain, num("presenceGain"));
+  ramp(nodes.tone.frequency, num("tone"));
+  const comp = num("compAmount"); // 0 = desligado, 1 = ~4:1 segurando forte
+  ramp(nodes.compressor.threshold, -6 - comp * 18);
+  ramp(nodes.compressor.ratio, 1 + comp * 3);
+  const chorusMix = num("chorusMix");
+  ramp(nodes.chorusDry.gain, 1 - chorusMix * 0.5);
+  ramp(nodes.chorusWet.gain, chorusMix);
+  ramp(nodes.chorusLFO.frequency, num("chorusRate"));
+  const depth = num("chorusDepth") * CHORUS_MAX_DEPTH;
+  ramp(nodes.chorusDepthL.gain, depth);
+  ramp(nodes.chorusDepthR.gain, -depth); // fase oposta = largura estéreo
   const phMix = num("phaserMix");
-  nodes.phaserDry.gain.setTargetAtTime(1 - phMix, t, 0.02);
-  nodes.phaserWet.gain.setTargetAtTime(phMix, t, 0.02);
+  ramp(nodes.phaserDry.gain, 1 - phMix); ramp(nodes.phaserWet.gain, phMix);
+  const trem = num("tremoloMix");
+  ramp(nodes.tremoloGain.gain, 1 - trem / 2);
+  ramp(nodes.tremoloDepth.gain, trem / 2);
+  ramp(nodes.tremoloLFO.frequency, num("tremoloRate"));
+  if (!swellOn) ramp(nodes.swellGain.gain, 1);
+  ramp(nodes.master.gain, num("master"));
+  ramp(nodes.freezeGain.gain, freezeOn ? FREEZE_FEEDBACK : 0, 0.4);
+  ramp(nodes.shimmerGain.gain,
+    nodes.shimmerNode ? num("shimmerMix") * SHIMMER_MAX_FEEDBACK : 0, 0.2);
 
-  nodes.delay.delayTime.setTargetAtTime(num("delayTime"), t, 0.02);
-  nodes.delayWet.gain.setTargetAtTime(num("delayMix"), t, 0.02);
-  nodes.reverbWet.gain.setTargetAtTime(num("reverbMix"), t, 0.02);
-  nodes.master.gain.setTargetAtTime(num("master"), t, 0.02);
+  // Delay/reverb: troca de preset usa a unidade inativa (spillover);
+  // ajuste manual mexe na unidade ativa (bend de fita ao mudar o tempo).
+  const dActive = nodes.delayUnits[nodes.activeDelay];
+  const timeChanged = Math.abs(dActive.delay.delayTime.value - delaySeconds()) > 0.02;
+  if (options.spillover && timeChanged) {
+    const next = nodes.delayUnits[1 - nodes.activeDelay];
+    applyDelayUnit(next);
+    ramp(next.input.gain, 1); ramp(next.wet.gain, num("delayMix"), 0.4);
+    ramp(dActive.input.gain, 0); ramp(dActive.wet.gain, 0, SPILL_SECONDS / 3);
+    nodes.activeDelay = 1 - nodes.activeDelay;
+  } else {
+    applyDelayUnit(dActive);
+    ramp(dActive.input.gain, 1); ramp(dActive.wet.gain, num("delayMix"));
+  }
+  const rActive = nodes.reverbUnits[nodes.activeReverb];
+  const reverbChanged = renderedReverb.type !== reverbType ||
+    Math.abs((renderedReverb.decay ?? 0) - num("reverbDecay")) > 0.05;
+  if (reverbChanged && options.spillover) {
+    const next = nodes.reverbUnits[1 - nodes.activeReverb];
+    next.convolver.buffer = makeImpulse(reverbType, num("reverbDecay"));
+    applyReverbUnit(next);
+    ramp(next.input.gain, 1); ramp(next.wet.gain, num("reverbMix"), 0.4);
+    ramp(rActive.input.gain, 0); ramp(rActive.wet.gain, 0, SPILL_SECONDS / 3);
+    nodes.activeReverb = 1 - nodes.activeReverb;
+    renderedReverb = { type: reverbType, decay: num("reverbDecay") };
+  } else {
+    if (reverbChanged && options.regenerateReverb) {
+      rActive.convolver.buffer = makeImpulse(reverbType, num("reverbDecay"));
+      renderedReverb = { type: reverbType, decay: num("reverbDecay") };
+    }
+    applyReverbUnit(rActive);
+    ramp(rActive.input.gain, 1); ramp(rActive.wet.gain, num("reverbMix"));
+  }
+}
+let reverbRegenTimer = null;
+function scheduleReverbRegen() {
+  clearTimeout(reverbRegenTimer);
+  reverbRegenTimer = setTimeout(() => applyParams({ regenerateReverb: true }), 350);
+}
+function updateLabels() {
+  CONTROL_IDS.forEach(id => {
+    const label = el(id + "Val");
+    if (label && LABELS[id]) label.textContent = LABELS[id](num(id));
+  });
+  el("delayTimeVal").textContent =
+    "Tempo do delay: " + delaySeconds().toFixed(2) + " s • " + bpm + " BPM";
+  el("stageBpm").textContent = bpm + " BPM";
 }
 
-/* ================= STATUS E MEDIDOR ================= */
-function setStatus(text) {
-  el("statusLine").textContent = text;
-}
-
+/* ---------- medidor honesto + swell ---------- */
 function startMeter() {
-  const data = new Uint8Array(nodes.analyser.fftSize);
+  const data = new Uint8Array(nodes.inputAnalyser.fftSize);
   const tick = () => {
     if (!running) return;
-    nodes.analyser.getByteTimeDomainData(data);
+    nodes.inputAnalyser.getByteTimeDomainData(data);
     let peak = 0;
     for (let i = 0; i < data.length; i++) {
       peak = Math.max(peak, Math.abs(data[i] - 128) / 128);
     }
+    const db = peak > 0 ? 20 * Math.log10(peak) : -60;
     const fill = el("meterFill");
-    fill.style.width = Math.min(100, peak * 100) + "%";
-    fill.style.background = peak > 0.95 ? "#ef4444" : peak > 0.75 ? "#eab308" : "#22c55e";
+    fill.style.width = clamp((db + 60) / 60 * 100, 0, 100) + "%";
+    fill.style.background = db > -6 ? "#ef4444" : db > -18 ? "#eab308" : "#22c55e";
+    if (peak >= CLIP_PEAK && !clipped) {
+      clipped = true; el("clipBtn").classList.add("clipped");
+    }
+    // Swell automático: ataque detectado sobe o volume devagar.
+    const now = performance.now() / 1000;
+    if (swellOn && peak > SWELL_ONSET_PEAK && prevPeak < SWELL_QUIET_PEAK &&
+        now - lastSwellAt > num("swellTime") + 0.5) {
+      lastSwellAt = now;
+      const g = nodes.swellGain.gain, t = ctx.currentTime;
+      g.cancelScheduledValues(t); g.setValueAtTime(0, t);
+      g.linearRampToValueAtTime(1, t + num("swellTime"));
+    }
+    prevPeak = peak;
     meterRaf = requestAnimationFrame(tick);
   };
   tick();
 }
-
 function stopMeter() {
   if (meterRaf) cancelAnimationFrame(meterRaf);
-  meterRaf = null;
-  el("meterFill").style.width = "0%";
+  meterRaf = null; el("meterFill").style.width = "0%";
+}
+el("clipBtn").onclick = () => {
+  clipped = false; el("clipBtn").classList.remove("clipped");
+};
+function showLatency() {
+  const out = ((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000;
+  el("latencyLine").textContent = out > 0
+    ? "Latência estimada de saída: ~" + Math.round(out) + " ms (a entrada USB o navegador não informa; o total é maior). Saída com fio; Bluetooth adiciona 120–240 ms."
+    : "Latência de saída não informada por este navegador. Saída com fio; Bluetooth adiciona 120–240 ms.";
 }
 
-/* ================= POWER / INPUT ================= */
-el("powerBtn").onclick = async () => {
+/* ---------- power / input ---------- */
+async function togglePower() {
   if (!running) {
-    // Pré-checagem (padrão dos scripts): conferir o ambiente antes de tentar.
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      setStatus("Microfone indisponível: abra o SynTeclado pelo endereço HTTPS (GitHub Pages) num navegador atual.");
+      setStatus("Áudio indisponível: abra pelo endereço HTTPS (GitHub Pages) num navegador atual.");
       return;
     }
-    setStatus("Pedindo acesso ao microfone…");
+    setStatus("Pedindo acesso à entrada de áudio…");
     let stream;
     try {
       ctx = new AudioContext({ latencyHint: "interactive" });
       await ctx.resume();
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false
-        }
+        audio: { channelCount: { ideal: 2 }, echoCancellation: false,
+                 noiseSuppression: false, autoGainControl: false }
       });
     } catch (err) {
       if (ctx) { ctx.close(); ctx = null; }
       setStatus(err?.name === "NotFoundError"
-        ? "Nenhum microfone/entrada encontrado. Conecte o teclado ou fone e toque em LIGAR de novo."
-        : "Não consegui acessar o microfone. Libere a permissão no navegador e toque em LIGAR de novo.");
+        ? "Nenhuma entrada encontrada. Conecte o teclado/interface USB e toque em LIGAR de novo."
+        : "Não consegui acessar a entrada. Libere a permissão no navegador e toque em LIGAR de novo.");
       return;
     }
     nodes = buildGraph(stream);
     running = true;
     applyParams();
-    startMeter();
+    startMeter(); showLatency();
+    const track = stream.getAudioTracks?.()[0];
+    const channels = track?.getSettings?.().channelCount;
     el("powerBtn").textContent = "DESLIGAR";
-    el("powerBtn").classList.replace("bg-green-700", "bg-red-700");
-    setStatus(inputOn ? "Ligado • entrada ativa" : "Ligado • entrada muda");
+    el("powerBtn").classList.add("on");
+    setStatus("Ligado • entrada " + (channels === 2 ? "estéreo" :
+      channels === 1 ? "mono (interface/cabo mono — o chorus cria largura)" : "ativa") +
+      (inputOn ? "" : " • INPUT OFF"));
+    setupShimmer().then(() => applyParams());
   } else {
-    running = false;
-    stopMeter();
+    running = false; stopMeter();
     if (ctx) { ctx.close(); ctx = null; }
-    nodes = null;
+    nodes = null; renderedReverb = { type: null, decay: null };
     el("powerBtn").textContent = "LIGAR";
-    el("powerBtn").classList.replace("bg-red-700", "bg-green-700");
+    el("powerBtn").classList.remove("on");
     setStatus("Desligado");
   }
-};
-
-el("inputBtn").onclick = () => {
+}
+function toggleInput() {
   inputOn = !inputOn;
   el("inputBtn").textContent = inputOn ? "INPUT ON" : "INPUT OFF";
-  el("inputBtn").classList.toggle("bg-yellow-500", inputOn);
-  el("inputBtn").classList.toggle("bg-gray-600", !inputOn);
+  el("inputBtn").classList.toggle("off", !inputOn);
+  el("stageInput").textContent = inputOn ? "INPUT ON" : "INPUT OFF";
   applyParams();
-  if (running) setStatus(inputOn ? "Ligado • entrada ativa" : "Ligado • entrada muda");
-};
+  if (running) setStatus(inputOn ? "Ligado • entrada ativa" : "Ligado • entrada muda (caudas continuam)");
+}
+el("powerBtn").onclick = togglePower;
+el("inputBtn").onclick = toggleInput;
+el("stageInput").onclick = toggleInput;
 
-/* ================= CONTROLES ================= */
-function bindSlider(id, labelId, format) {
+/* ---------- controles ---------- */
+CONTROL_IDS.forEach(id => {
   el(id).addEventListener("input", () => {
-    el(labelId).textContent = format(num(id));
     applyParams();
+    if (id === "reverbDecay") scheduleReverbRegen();
   });
+});
+el("bpmInput").addEventListener("input", () => {
+  bpm = clamp(Math.round(num("bpmInput")) || 72, 30, 240);
+  applyParams();
+});
+el("subdivision").addEventListener("change", () => {
+  subdivision = el("subdivision").value; applyParams();
+});
+el("reverbType").addEventListener("change", () => {
+  reverbType = el("reverbType").value;
+  applyParams({ regenerateReverb: true });
+});
+function tapTempo() {
+  const now = performance.now();
+  tapTimes = tapTimes.filter(t => now - t < 2500);
+  tapTimes.push(now);
+  if (tapTimes.length >= 2) {
+    const gaps = [];
+    for (let i = 1; i < tapTimes.length; i++) gaps.push(tapTimes[i] - tapTimes[i - 1]);
+    const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    bpm = clamp(Math.round(60000 / avg), 30, 240);
+    el("bpmInput").value = bpm;
+    applyParams();
+  }
+  setStatus("Tap: " + bpm + " BPM" + (tapTimes.length < 2 ? " (toque de novo no tempo)" : ""));
 }
-
-bindSlider("inputGain", "inputGainVal", pct);
-bindSlider("master", "masterVal", pct);
-bindSlider("filterCutoff", "filterCutoffVal", v => Math.round(v) + " Hz");
-bindSlider("tremoloMix", "tremoloMixVal", pct);
-bindSlider("tremoloRate", "tremoloRateVal", v => v.toFixed(1) + " Hz");
-bindSlider("phaserMix", "phaserMixVal", pct);
-bindSlider("delayMix", "delayMixVal", pct);
-bindSlider("delayTime", "delayTimeVal", v => v.toFixed(2) + " s");
-bindSlider("reverbMix", "reverbMixVal", pct);
-
-/* ================= PRESETS ================= */
-function readPresetValues() {
-  const p = {};
-  PRESET_CONTROLS.forEach(id => { p[id] = el(id).value; });
-  return p;
-}
-
-function applyPresetValues(p) {
-  PRESET_CONTROLS.forEach(id => {
-    if (p[id] !== undefined) el(id).value = p[id];
-  });
-  el("inputGainVal").textContent = pct(num("inputGain"));
-  el("masterVal").textContent = pct(num("master"));
-  el("filterCutoffVal").textContent = Math.round(num("filterCutoff")) + " Hz";
-  el("tremoloMixVal").textContent = pct(num("tremoloMix"));
-  el("tremoloRateVal").textContent = num("tremoloRate").toFixed(1) + " Hz";
-  el("phaserMixVal").textContent = pct(num("phaserMix"));
-  el("delayMixVal").textContent = pct(num("delayMix"));
-  el("delayTimeVal").textContent = num("delayTime").toFixed(2) + " s";
-  el("reverbMixVal").textContent = pct(num("reverbMix"));
+el("tapBtn").onclick = tapTempo;
+el("stageTap").onclick = tapTempo;
+el("freezeBtn").onclick = () => {
+  freezeOn = !freezeOn;
+  el("freezeBtn").setAttribute("aria-pressed", String(freezeOn));
+  applyParams();
+  setStatus(freezeOn ? "Freeze ligado: cauda segurada como pad." : "Freeze desligado.");
+};
+function setSwell(on) {
+  swellOn = on;
+  el("swellBtn").setAttribute("aria-pressed", String(on));
   applyParams();
 }
-
-function savePreset() {
-  const name = prompt("Nome do preset:");
-  if (!name) return;
-  localStorage.setItem(PRESET_PREFIX + name, JSON.stringify(readPresetValues()));
-  loadPresets();
-  el("presetList").value = PRESET_PREFIX + name;
+el("swellBtn").onclick = () => setSwell(!swellOn);
+function applySnapshot(name) {
+  const snap = SNAPSHOTS[name];
+  Object.entries(snap).forEach(([id, value]) => {
+    if (id === "swellOn") setSwell(value);
+    else if (el(id)) el(id).value = value;
+  });
+  applyParams({ regenerateReverb: true });
+  setStatus("Snapshot " + name + " aplicado (não salva sozinho: use Salvar no preset).");
 }
+el("snapshotLimpo").onclick = () => applySnapshot("Limpo");
+el("snapshotPad").onclick = () => applySnapshot("Pad");
+el("snapshotGrande").onclick = () => applySnapshot("Grande");
 
-function deletePreset() {
-  const key = el("presetList").value;
-  if (!key) return;
-  if (!confirm("Excluir o preset \"" + key.replace(PRESET_PREFIX, "") + "\"?")) return;
-  localStorage.removeItem(key);
-  loadPresets();
+/* ---------- presets / setlist (v2, com migração dos antigos) ---------- */
+function presetNames() {
+  const names = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && key.startsWith(PRESET_PREFIX)) names.push(key.slice(PRESET_PREFIX.length));
+  }
+  return names;
 }
+function setlistOrder() {
+  const saved = loadJson(ORDER_KEY, []);
+  const names = presetNames();
+  const ordered = saved.filter(n => names.includes(n));
+  names.filter(n => !ordered.includes(n)).sort().forEach(n => ordered.push(n));
+  return ordered;
+}
+function saveOrder(order) { localStorage.setItem(ORDER_KEY, JSON.stringify(order)); }
 
-function loadPresets() {
+/* Preset antigo (v1, 9 controles planos) vira v2 sem perder o som:
+   filterCutoff vira tone, delayTime vira BPM (semínima). */
+function migratePreset(raw, name) {
+  if (raw && raw.version === 2) {
+    return { version: 2, name: raw.name || name, bpm: raw.bpm || 72,
+      subdivision: SUBDIVISIONS[raw.subdivision] ? raw.subdivision : "dotted",
+      reverbType: raw.reverbType || "hall", swellOn: !!raw.swellOn,
+      controls: { ...DEFAULTS, ...(raw.controls || {}) } };
+  }
+  const old = raw || {};
+  const controls = { ...DEFAULTS };
+  ["inputGain", "master", "tremoloMix", "tremoloRate", "phaserMix",
+   "delayMix", "reverbMix"].forEach(id => {
+    if (old[id] !== undefined) controls[id] = parseFloat(old[id]);
+  });
+  if (old.filterCutoff !== undefined) {
+    controls.tone = clamp(parseFloat(old.filterCutoff), 400, 16000);
+  }
+  const oldDelay = parseFloat(old.delayTime);
+  return { version: 2, name, controls, subdivision: "quarter",
+    reverbType: "hall", swellOn: false,
+    bpm: oldDelay > 0 ? clamp(Math.round(60 / oldDelay), 40, 200) : 72 };
+}
+function readPreset(name) {
+  return migratePreset(loadJson(PRESET_PREFIX + name, null), name);
+}
+function currentPresetData(name) {
+  const controls = {};
+  CONTROL_IDS.forEach(id => { controls[id] = num(id); });
+  return { version: 2, name, bpm, subdivision, reverbType, swellOn, controls };
+}
+function applyPreset(name, options = {}) {
+  const preset = readPreset(name);
+  CONTROL_IDS.forEach(id => { el(id).value = preset.controls[id]; });
+  bpm = preset.bpm; subdivision = preset.subdivision;
+  reverbType = preset.reverbType;
+  el("bpmInput").value = bpm;
+  el("subdivision").value = subdivision;
+  el("reverbType").value = reverbType;
+  setSwell(preset.swellOn);
+  currentPreset = name;
+  applyParams({ spillover: options.spillover !== false });
+  refreshPresetUi();
+  if (!options.quiet) setStatus("Preset \"" + name + "\" carregado • " + bpm + " BPM");
+}
+function refreshPresetUi() {
+  const order = setlistOrder();
   const sel = el("presetList");
   sel.innerHTML = "";
-  Object.keys(localStorage).filter(k => k.startsWith(PRESET_PREFIX)).sort()
-    .forEach(k => {
-      const o = document.createElement("option");
-      o.value = k;
-      o.text = k.replace(PRESET_PREFIX, "");
-      sel.appendChild(o);
+  order.forEach(name => {
+    const o = document.createElement("option");
+    o.value = name; o.text = name;
+    sel.appendChild(o);
+  });
+  if (currentPreset && order.includes(currentPreset)) sel.value = currentPreset;
+  const idx = order.indexOf(currentPreset);
+  const next = order.length ? order[(idx + 1 + order.length) % order.length] : null;
+  el("presetNameDisplay").textContent = currentPreset || "—";
+  el("stagePreset").textContent = currentPreset || "—";
+  el("nextPresetName").textContent = "Próxima: " + (next && next !== currentPreset ? next : "—");
+  el("stageNext").textContent = "Próxima: " + (next && next !== currentPreset ? next : "—");
+  const list = el("setlist");
+  list.innerHTML = "";
+  order.forEach((name, i) => {
+    const li = document.createElement("li");
+    if (name === currentPreset) li.className = "current";
+    const song = document.createElement("button");
+    song.type = "button"; song.className = "song";
+    song.textContent = (i + 1) + ". " + name;
+    song.onclick = () => applyPreset(name);
+    const up = document.createElement("button");
+    up.type = "button"; up.className = "mini"; up.textContent = "↑";
+    up.setAttribute("aria-label", "Mover " + name + " para cima");
+    up.onclick = () => moveInSetlist(name, -1);
+    const down = document.createElement("button");
+    down.type = "button"; down.className = "mini"; down.textContent = "↓";
+    down.setAttribute("aria-label", "Mover " + name + " para baixo");
+    down.onclick = () => moveInSetlist(name, 1);
+    li.appendChild(song); li.appendChild(up); li.appendChild(down);
+    list.appendChild(li);
+  });
+  updateLabels();
+}
+function moveInSetlist(name, delta) {
+  const order = setlistOrder();
+  const i = order.indexOf(name), j = i + delta;
+  if (i < 0 || j < 0 || j >= order.length) return;
+  [order[i], order[j]] = [order[j], order[i]];
+  saveOrder(order); refreshPresetUi();
+}
+function stepPreset(delta) {
+  const order = setlistOrder();
+  if (!order.length) { setStatus("Nenhum preset salvo ainda. Salve o som atual para montar a setlist."); return; }
+  const idx = order.indexOf(currentPreset);
+  const next = order[(idx + delta + order.length) % order.length];
+  applyPreset(next);
+}
+el("prevPreset").onclick = () => stepPreset(-1);
+el("nextPreset").onclick = () => stepPreset(1);
+el("stagePrev").onclick = () => stepPreset(-1);
+el("stageNextBtn").onclick = () => stepPreset(1);
+el("presetList").onchange = e => { if (e.target.value) applyPreset(e.target.value); };
+el("savePreset").onclick = () => {
+  const name = prompt("Nome da música/preset:", currentPreset || "");
+  if (!name) return;
+  localStorage.setItem(PRESET_PREFIX + name, JSON.stringify(currentPresetData(name)));
+  const order = setlistOrder();
+  if (!order.includes(name)) order.push(name);
+  saveOrder(order);
+  currentPreset = name;
+  refreshPresetUi();
+  setStatus("Preset \"" + name + "\" salvo na setlist.");
+};
+el("deletePreset").onclick = () => {
+  const name = el("presetList").value;
+  if (!name) return;
+  if (!confirm("Excluir o preset \"" + name + "\"?")) return;
+  localStorage.removeItem(PRESET_PREFIX + name);
+  saveOrder(setlistOrder().filter(n => n !== name));
+  if (currentPreset === name) currentPreset = null;
+  refreshPresetUi();
+};
+function seedFactoryPresets() {
+  if (localStorage.getItem(SEEDED_KEY)) return;
+  localStorage.setItem(SEEDED_KEY, "1");
+  if (presetNames().length) return; // quem já tem preset não ganha os de fábrica
+  const seeds = [
+    ["1 Limpo", "Limpo", 72], ["2 Pad", "Pad", 68], ["3 Grande", "Grande", 76]
+  ];
+  seeds.forEach(([name, snap, seedBpm]) => {
+    const controls = { ...DEFAULTS };
+    Object.entries(SNAPSHOTS[snap]).forEach(([id, v]) => {
+      if (id !== "swellOn") controls[id] = v;
     });
+    localStorage.setItem(PRESET_PREFIX + name, JSON.stringify({
+      version: 2, name, bpm: seedBpm, subdivision: "dotted",
+      reverbType: "hall", swellOn: !!SNAPSHOTS[snap].swellOn, controls
+    }));
+  });
+  saveOrder(seeds.map(s => s[0]));
 }
 
-el("savePreset").onclick = savePreset;
-el("deletePreset").onclick = deletePreset;
-el("presetList").onchange = e => {
-  if (!e.target.value) return;
-  const p = JSON.parse(localStorage.getItem(e.target.value));
-  if (p) applyPresetValues(p);
-};
+/* ---------- modo palco + wake lock ---------- */
+async function requestWakeLock() {
+  try {
+    if (!navigator.wakeLock) throw new Error("Wake Lock não suportado");
+    wakeLock = await navigator.wakeLock.request("screen");
+  } catch (err) {
+    setStatus("Modo palco sem tela acesa automática (" + err.message + "). Aumente o tempo de tela do aparelho.");
+  }
+}
+function setStageMode(on) {
+  stageMode = on;
+  document.body.classList.toggle("stage", on);
+  if (on) requestWakeLock();
+  else if (wakeLock) { wakeLock.release?.(); wakeLock = null; }
+}
+el("stageBtn").onclick = () => setStageMode(true);
+el("stageExit").onclick = () => setStageMode(false);
+document.addEventListener?.("visibilitychange", () => {
+  if (stageMode && document.visibilityState === "visible") requestWakeLock();
+});
 
-loadPresets();
+/* ---------- MIDI (pedal de expressão / footswitch USB) ---------- */
+function describeMidiMap() {
+  const parts = Object.entries(midiMap).map(([target, m]) =>
+    target + ": " + m.type.toUpperCase() + " " + m.number);
+  el("midiMapLine").textContent = parts.length
+    ? "Mapeado — " + parts.join(" • ")
+    : "Sem mapeamento. Program Change troca de preset pela posição na setlist.";
+}
+async function connectMidi() {
+  if (!navigator.requestMIDIAccess) {
+    el("midiStatus").textContent =
+      "Web MIDI indisponível neste navegador. Use Chrome/Edge; no iPhone/Safari não há Web MIDI.";
+    return;
+  }
+  try {
+    midiAccess = await navigator.requestMIDIAccess();
+  } catch (err) {
+    el("midiStatus").textContent =
+      "MIDI negado (" + err.message + "). Libere a permissão e toque em Conectar MIDI de novo.";
+    return;
+  }
+  const attach = () => {
+    const names = [];
+    midiAccess.inputs.forEach(input => {
+      input.onmidimessage = onMidiMessage;
+      names.push(input.name || "dispositivo MIDI");
+    });
+    el("midiStatus").textContent = names.length
+      ? "MIDI conectado: " + names.join(", ")
+      : "MIDI ligado, nenhum dispositivo. Conecte o pedal/footswitch USB.";
+  };
+  midiAccess.onstatechange = attach;
+  attach();
+}
+function onMidiMessage(event) {
+  const [status, d1, d2] = event.data;
+  const cmd = status & 0xf0;
+  const kind = cmd === 0xb0 ? "cc" : cmd === 0x90 && d2 > 0 ? "note"
+    : cmd === 0xc0 ? "pc" : null;
+  if (!kind) return;
+  if (midiLearnTarget) {
+    midiMap[midiLearnTarget] = { type: kind, number: d1 };
+    localStorage.setItem(MIDI_MAP_KEY, JSON.stringify(midiMap));
+    setStatus("MIDI aprendido: " + midiLearnTarget + " = " + kind.toUpperCase() + " " + d1);
+    midiLearnTarget = null;
+    describeMidiMap();
+    return;
+  }
+  for (const [target, m] of Object.entries(midiMap)) {
+    if (m.type === kind && m.number === d1) {
+      if (target === "expressao" && kind === "cc" && nodes) {
+        ramp(nodes.expressionGain.gain, d2 / 127, 0.01);
+      } else if (target === "proxima") stepPreset(1);
+      else if (target === "anterior") stepPreset(-1);
+      else if (target === "tap") tapTempo();
+      return;
+    }
+  }
+  if (kind === "pc") {
+    const order = setlistOrder();
+    if (order[d1]) applyPreset(order[d1]);
+  }
+}
+el("midiBtn").onclick = connectMidi;
+[["learnExpr", "expressao"], ["learnNext", "proxima"],
+ ["learnPrev", "anterior"], ["learnTap", "tap"]].forEach(([id, target]) => {
+  el(id).onclick = () => {
+    midiLearnTarget = target;
+    setStatus("Aprendendo \"" + target + "\": mexa no pedal/botão MIDI agora.");
+    if (!midiAccess) connectMidi();
+  };
+});
 
-/* ================= PWA ================= */
+/* ---------- atalhos de teclado (notebook) ---------- */
+document.addEventListener?.("keydown", event => {
+  const tag = event.target?.tagName;
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  if (event.code === "Space") { event.preventDefault(); togglePower(); }
+  else if (event.key === "ArrowRight") stepPreset(1);
+  else if (event.key === "ArrowLeft") stepPreset(-1);
+  else if (event.key === "t" || event.key === "T") tapTempo();
+  else if (event.key === "p" || event.key === "P") setStageMode(!stageMode);
+  else if (event.key === "i" || event.key === "I") toggleInput();
+  else if (event.key === "Escape" && stageMode) setStageMode(false);
+});
+
+/* ---------- início ---------- */
+el("appVersion").textContent = "v" + APP_VERSION;
+seedFactoryPresets();
+const initialOrder = setlistOrder();
+if (initialOrder.length) applyPreset(initialOrder[0], { quiet: true, spillover: false });
+else { refreshPresetUi(); updateLabels(); }
+describeMidiMap();
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch((err) => {
-      // Erro visível, nunca silencioso: o app funciona, mas sem modo offline.
+    navigator.serviceWorker.register("sw.js").catch(err => {
       setStatus("Service worker falhou (" + err.message + "). O app funciona, mas sem offline.");
     });
   });
 }
+/* Ganchos para o smoke test (não usados pela interface). */
+window.SynTeclado = { migratePreset, delaySeconds, stepPreset, applyPreset,
+  setlistOrder, tapTempo, currentPresetData, DEFAULTS };
 </script>
-
 </body>
 </html>
