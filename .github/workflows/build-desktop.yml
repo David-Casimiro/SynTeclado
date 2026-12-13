@@ -1,0 +1,64 @@
+name: SynTeclado Desktop (Windows)
+
+# Compila o executável Windows do SynTeclado (Electron) e publica na
+# release "desktop-latest". O site no GitHub Pages não é afetado:
+# este workflow só lê os arquivos da raiz e empacota.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-desktop.yml"
+      - "index.html"
+      - "icon.svg"
+      - "manifest.webmanifest"
+      - "sw.js"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependências
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Copiar o site para dentro do app
+        working-directory: desktop
+        run: node scripts/copy-app.js
+
+      - name: Gerar ícone a partir do icon.svg
+        working-directory: desktop
+        continue-on-error: true
+        run: node scripts/make-icon.js
+
+      - name: Compilar executável Windows (instalador + portátil)
+        working-directory: desktop
+        run: npx electron-builder --win nsis portable --publish never
+
+      - name: Guardar executáveis como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SynTeclado-Windows
+          path: desktop/dist/*.exe
+          if-no-files-found: error
+
+      - name: Publicar na release desktop-latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release view desktop-latest >/dev/null 2>&1 || \
+            gh release create desktop-latest --prerelease \
+              --title "SynTeclado Desktop (Windows)" \
+              --notes "Executável Windows do SynTeclado (Electron), gerado automaticamente a partir da main. Entrada de áudio via USB, saída P2 ou interface. O site continua no ar no GitHub Pages."
+          gh release upload desktop-latest desktop/dist/*.exe --clobber
